@@ -140,6 +140,8 @@ export const sourceSchema = z.object({
   revisedAt: z.string().max(100).optional(),
 });
 export const activitySchema = z.object({
+  researchedPlaceId: z.string().max(100).optional(),
+  venueCandidate: z.boolean().optional(),
   searchNames: z.array(z.string().min(1).max(200)).max(3).optional(),
   placeCity: z.string().max(200).optional(),
   placeName: z.string().max(200).optional(),

@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 import { sourceSchema } from "./trip";
+import { researchedPlaceSchema } from "./researched-places";
 
 export const researchSchema = z.object({
+  places: z.array(researchedPlaceSchema).max(120).optional(),
   text: z.string().max(100000),
   sources: z.array(sourceSchema).max(300),
   method: z.string().max(100),
@@ -73,6 +75,17 @@ export function mergeResearch(
     .join("\n\n")
     .slice(0, textLimit);
   return researchSchema.parse({
+    places: [
+      ...(previous?.places || []),
+      ...(incoming.places || [])
+        .slice(0, Math.max(1, Math.floor(90 / total)))
+        .filter((p) => available.has(`base-${index}-${p.sourceId}`))
+        .map((p) => ({
+          ...p,
+          id: `base-${index}-${p.id}`,
+          sourceId: `base-${index}-${p.sourceId}`,
+        })),
+    ].slice(0, 120),
     text: [
       previous?.text,
       `\n[${city}]\n${balancedText}${truncated ? "\n[일부 조사 자료는 길이 제한으로 생략되었습니다. 포함된 출처만 사용하고 부족한 정보는 확인 필요로 표시하세요.]" : ""}`,

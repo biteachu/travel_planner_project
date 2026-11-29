@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { researchSchema } from "./research";
 import { readLimitedBody } from "./request-body";
+import {
+  extractResearchedPlaces,
+  selectResearchedPlaces,
+  type ResearchedPlace,
+} from "./researched-places";
 
 export const researchTitlesSchema = z
   .array(
@@ -20,7 +25,15 @@ const pageSchema = z.object({
   extract: z.string().max(1000000).optional(),
   revisions: z
     .array(
-      z.object({ revid: z.number().int().positive(), timestamp: z.string() }),
+      z.object({
+        revid: z.number().int().positive(),
+        timestamp: z.string(),
+        slots: z
+          .object({
+            main: z.object({ content: z.string().max(2000000).optional() }),
+          })
+          .optional(),
+      }),
     )
     .optional(),
 });
@@ -95,7 +108,8 @@ export async function researchWikivoyage(
       ppprop: "disambiguation",
       explaintext: "1",
       exlimit: "1",
-      rvprop: "ids|timestamp",
+      rvprop: "ids|timestamp|content",
+      rvslots: "main",
       titles: title,
       maxlag: "5",
     }).toString();
@@ -120,6 +134,7 @@ export async function researchWikivoyage(
   }
   const sources: z.infer<typeof researchSchema>["sources"] = [];
   const parts: string[] = [];
+  const places: ResearchedPlace[] = [];
   for (const page of pages) {
     const revision = page.revisions?.[0];
     if (page.pageprops?.disambiguation !== undefined) {
@@ -136,6 +151,13 @@ export async function researchWikivoyage(
     }
     const id = `wv-${page.pageid}`;
     if (sources.some((source) => source.id === id)) continue;
+    places.push(
+      ...extractResearchedPlaces(
+        revision.slots?.main.content || "",
+        id,
+        page.title,
+      ),
+    );
     sources.push({
       id,
       title: `${page.title} — Wikivoyage`,
@@ -153,6 +175,7 @@ export async function researchWikivoyage(
   }
   signal.throwIfAborted();
   return researchSchema.parse({
+    places: selectResearchedPlaces(places, 120),
     text: parts.join("\n\n"),
     sources,
     method: "Wikivoyage · CC BY-SA 4.0",

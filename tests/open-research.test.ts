@@ -78,6 +78,10 @@ it.skipIf(process.env.RUN_LIVE_RESEARCH !== "1")(
       new AbortController().signal,
     );
     expect(result.sources).toHaveLength(3);
+    expect(result.places?.length).toBeGreaterThan(0);
+    expect(
+      result.places?.some((p) => p.kind === "eat" || p.kind === "sleep"),
+    ).toBe(true);
     expect(result.text).toContain("== Eat ==");
     expect(result.text).toContain("== Sleep ==");
     const ambiguous = await researchWikivoyage(

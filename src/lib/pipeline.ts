@@ -1,3 +1,4 @@
+import { bindResearchedPlaces, routeQualityIssues } from "./route-quality";
 import { z } from "zod";
 import {
   briefSchema,
@@ -103,7 +104,10 @@ export async function advancePipeline(
         previousDays: state.days.map((d) => ({
           date: d.date,
           city: d.city,
-          places: d.activities.map((a) => a.title),
+          places: d.activities.map(
+            (a) =>
+              `${a.title} | ${a.placeName || ""} | ${a.researchedPlaceId || ""}`,
+          ),
         })),
       });
       const day = z.object({ result: daySchema }).parse(response).result;
@@ -196,7 +200,10 @@ export async function advancePipeline(
         research: researchSchema.nullable().optional(),
       })
       .parse(response);
-    const next = parsed.result;
+    const next = bindResearchedPlaces(
+      parsed.result,
+      parsed.research || state.research,
+    );
     const effectiveResearch =
       state.phase === "curate" && parsed.research
         ? parsed.research
@@ -217,7 +224,10 @@ export async function advancePipeline(
     state.trip = next;
     state.research = effectiveResearch;
     if (state.phase === "review") {
-      const diagnostics = new Set(validateTrip(current.trip!));
+      const diagnostics = new Set([
+        ...validateTrip(current.trip!),
+        ...routeQualityIssues(current.trip!),
+      ]);
       state.baseWarnings ??= (current.trip?.warnings || []).filter(
         (warning) => !diagnostics.has(warning),
       );
@@ -226,13 +236,16 @@ export async function advancePipeline(
           ...state.baseWarnings,
           ...(parsed.reviewWarnings || next.warnings),
           ...validateTrip(next),
+          ...routeQualityIssues(next),
         ]),
       ].slice(0, 100);
       const requested = (parsed.repairDates || []).find((date) =>
         next.days.some((day) => day.date === date),
       );
       const codeIssueDate = next.days.find((day) =>
-        validateTrip(next).some((issue) => issue.includes(day.date)),
+        [...validateTrip(next), ...routeQualityIssues(next)].some((issue) =>
+          issue.includes(day.date),
+        ),
       )?.date;
       const repairDate = requested || codeIssueDate;
       if (repairDate && (state.repairCount || 0) < 2) {

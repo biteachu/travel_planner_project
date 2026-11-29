@@ -9,6 +9,21 @@ import { validateTrip } from "../src/lib/trip";
 
 function reviewedState() {
   const trip = structuredClone(examples[0]);
+  // These tests isolate schedule repair; location gaps are covered separately.
+  trip.visuals = {
+    photos: [],
+    places: trip.days.flatMap((day) =>
+      day.activities.map((a) => ({
+        activityId: a.id,
+        activityTitle: a.title,
+        city: day.city,
+        title: "Fixture location",
+        lat: 35,
+        lon: 135,
+        sourceUrl: "https://example.com/location",
+      })),
+    ),
+  };
   const state = createCheckpoint(trip.brief, {
     title: trip.title,
     summary: trip.summary,
