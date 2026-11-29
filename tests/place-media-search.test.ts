@@ -71,6 +71,12 @@ it("falls back to an English canonical name without forcing the Korean wiki", as
     ),
   ).toBe(true);
 });
+it("resolves a city plus district without treating the city centre as the activity pin", async () => {
+  vi.stubGlobal("fetch", fixture());
+  const result = await findRoutePlace("Funaoka Onsen", "교토 기타구", undefined, true);
+  expect(result[0]?.title).toBe("Funaoka Onsen");
+  expect(result[0]?.photo?.credit).toBe("Photographer");
+});
 it("rejects another place or a distant homonym even if it has a photo", async () => {
   for (const [title, lat] of [
     ["Funaoka Station", 35.039],

@@ -12,6 +12,7 @@ const wikiUrl = z
     );
   });
 export const photoSchema = z.object({
+  contextual: z.boolean().optional(),
   activityId: z.string().max(100).optional(),
   activityTitle: z.string().max(300).optional(),
   city: z.string().max(200),

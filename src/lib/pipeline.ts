@@ -15,6 +15,7 @@ import {
 
 import { researchSchema, hasUnknownSources, mergeResearch } from "./research";
 import { guideContentIssues, reconcilePlaceGuides } from "./guide-content";
+import { generatedDayIssues } from "./generation-quality";
 export const checkpointSchema = z.object({
   brief: briefSchema,
   outline: outlineSchema,
@@ -117,7 +118,10 @@ export async function advancePipeline(
         throw new Error(
           "요청한 날짜와 다른 일정이 반환되었습니다. 다시 시도해 주세요.",
         );
-      const fixedIssues = dayConstraintIssues(state.brief, day);
+      const fixedIssues = [
+        ...dayConstraintIssues(state.brief, day),
+        ...generatedDayIssues(state.brief, day, false),
+      ];
       if (fixedIssues.length)
         throw new Error(fixedIssues.join(" ") + " 다시 시도해 주세요.");
       if (hasUnknownSources(day.activities, state.research?.sources || []))
@@ -178,14 +182,32 @@ export async function advancePipeline(
       research: state.research,
       instruction:
         "검토 결과에 따라 선택한 날짜의 실행 가능성을 개선하세요. 기존 출처와 승인된 거점만 사용하고 모든 고정 일정과 활동 가능 시간을 지키세요. 확인되지 않은 정보는 만들지 말고 경고로 남기세요. 검토 내용: " +
-        prior.warnings.join(" / ").slice(0, 2200),
+        [
+          ...generatedDayIssues(
+            prior.brief,
+            prior.days.find((d) => d.date === state.repairDate)!,
+          ),
+          ...routeQualityIssues(prior),
+          ...prior.warnings.slice(-8),
+        ]
+          .join(" / ")
+          .slice(0, 2200),
     });
     const proposed = z.object({ result: tripSchema }).parse(response).result;
     const selected = proposed.days.find((day) => day.date === state.repairDate);
     if (!selected) throw new Error("수정 대상 날짜가 응답에 없습니다.");
-    const originalDay = prior.days.find((day) => day.date === state.repairDate)!;
-    if (originalDay.activities.some((activity) => !selected.activities.some((next) => next.id === activity.id)))
-      throw new Error("자동 수정안에서 기존 활동이 누락되어 적용하지 않았습니다. 원래 일정은 유지됩니다.");
+    const originalDay = prior.days.find(
+      (day) => day.date === state.repairDate,
+    )!;
+    if (
+      originalDay.activities.some(
+        (activity) =>
+          !selected.activities.some((next) => next.id === activity.id),
+      )
+    )
+      throw new Error(
+        "자동 수정안에서 기존 활동이 누락되어 적용하지 않았습니다. 원래 일정은 유지됩니다.",
+      );
     const next: Trip = {
       ...prior,
       days: prior.days.map((day) =>
@@ -199,6 +221,7 @@ export async function advancePipeline(
       message.includes("고정"),
     );
     violations.push(...dayConstraintIssues(prior.brief, selected));
+    violations.push(...generatedDayIssues(prior.brief, selected, false));
     if (violations.length) throw new Error(violations.join(" "));
     if (hasUnknownSources(selected.activities, prior.sources))
       throw new Error("자동 수정안에 조사하지 않은 출처가 있습니다.");
@@ -311,7 +334,7 @@ export function pipelineLabel(s: Checkpoint) {
   if (s.phase === "curate") return "큐레이터: 현지 이야기를 정리하고 있습니다";
   if (s.phase === "review") return "검토: 일정과 출처를 확인하고 있습니다";
   if (s.phase === "locations")
-    return `지도 위치 보완: ${(s.locationsCompleted || 0) + 1} / ${s.days.length}일차 · 공개 자료에서 좌표를 찾고 있습니다`;
+    return `사진·지도 보완: ${(s.locationsCompleted || 0) + 1} / ${s.days.length}일차 · 공개 자료에서 좌표와 사진을 찾고 있습니다`;
   if (s.phase === "repair")
     return `자동 수정: ${(s.repairCount || 0) + 1} / 2 · ${s.repairDate}`;
   return "가이드북 생성 완료";

@@ -82,7 +82,9 @@ export async function POST(request: NextRequest) {
     const status = (e as { status?: number }).status;
     const invalid = e instanceof z.ZodError || e instanceof SyntaxError;
     const message = e instanceof Error ? e.message : "";
-    const error = invalid
+    const error = message === "GENERATION_QUALITY_FAILED"
+      ? "요청한 활동 수·장소 정보 검사를 통과하지 못했습니다. 불완전한 일정은 적용하지 않았으며 완료한 날짜는 유지됩니다. 이어서 만들기로 다시 시도할 수 있습니다."
+      : invalid
       ? "입력 또는 AI 응답 형식이 올바르지 않습니다. 조건을 확인하고 다시 시도해 주세요."
       : message === "MODEL_OUTPUT_LIMIT"
         ? "Claude 응답이 출력 한도에 도달했습니다. 완료한 단계는 유지됩니다. 여행 구간이나 요청 분량을 줄여 다시 시도해 주세요."

@@ -3,11 +3,11 @@ import { dayPlaces } from "./guide-visuals";
 import { routeSearchTerm } from "./route-location";
 
 /** Keep display numbering, but resolve missing stops independently of kind. */
-export function routeTargets(trip: Trip, index: number) {
+export function routeTargets(trip: Trip, index: number, includeLinked = false) {
   const day = trip.days[index];
   const linked = new Set(dayPlaces(trip, index).map((p) => p.activityId));
   return day.activities
-    .filter((a) => !linked.has(a.id))
+    .filter((a) => includeLinked || !linked.has(a.id))
     .map((activity) => {
       const guide = trip.placeGuides?.find(
         (g) =>

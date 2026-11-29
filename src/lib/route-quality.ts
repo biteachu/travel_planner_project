@@ -19,7 +19,18 @@ export function bindResearchedPlaces(
   const places = [...(trip.visuals?.places || [])];
   for (const day of trip.days)
     for (const a of day.activities) {
-      const p = catalog.get(a.researchedPlaceId || "");
+      const named = research.places.filter(
+        (p) =>
+          a.sourceIds.includes(p.sourceId) &&
+          [a.placeName, ...(a.searchNames || [])].some(
+            (n) => n?.trim().toLocaleLowerCase() === p.name.toLocaleLowerCase(),
+          ),
+      );
+      const p = a.researchedPlaceId
+        ? catalog.get(a.researchedPlaceId)
+        : named.length === 1
+          ? named[0]
+          : undefined;
       const source = p && sources.get(p.sourceId);
       if (!p || !source || !a.sourceIds.includes(p.sourceId)) continue;
       // Names must agree too: an arbitrary catalog ID is not proof of a venue match.

@@ -74,7 +74,7 @@ it("예약이 없는 AI 응답은 저장하지 않고 재시도로 올바른 날
   ).rejects.toThrow("고정 일정");
   expect(state.days).toHaveLength(0);
   const next = await advancePipeline(state, async () => ({
-    result: { ...trip.days[0], activities: fixedActivities(brief, event.date) },
+    result: { ...trip.days[0], activities: [...fixedActivities(brief, event.date), ...trip.days[0].activities.slice(1)] },
   }));
   expect(next.days[0].activities[0].locked).toBe(true);
 });

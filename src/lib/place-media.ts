@@ -6,7 +6,63 @@ import {
   routeCities,
   routeSearchTerm,
   routeCandidate,
+  distanceKm,
 } from "./route-location";
+
+/** Commons files can cover a named landmark even when it has no Wikipedia article. */
+export async function findCommonsPlacePhoto(
+  title: string,
+  city: string,
+  aliases: string[],
+  point: { lat: number; lon: number },
+  signal?: AbortSignal,
+) {
+  const normalized = (s: string) =>
+    s
+      .normalize("NFKD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  const names = [...new Set([title, ...aliases])].slice(0, 3);
+  for (const name of names) {
+    const words = normalized(name)
+      .split(" ")
+      .filter((w) => w.length > 1);
+    if (!words.length) continue;
+    const raw = await wiki(
+      "commons.wikimedia.org",
+      {
+        generator: "search",
+        gsrsearch: `${normalized(name)} filetype:bitmap`,
+        gsrnamespace: "6",
+        gsrlimit: "5",
+        prop: "coordinates",
+      },
+      signal,
+    );
+    for (const page of raw.query?.pages || []) {
+      const fileTitle = normalized(page.title || "");
+      if (!words.every((w) => fileTitle.includes(w))) continue;
+      const nearby = page.coordinates?.some(
+        (c: { lat: number; lon: number }) => distanceKm(c, point) < 1,
+      );
+      const cityInName = normalized(city)
+        .split(" ")
+        .filter((w) => w.length > 1)
+        .some((w) => fileTitle.includes(w));
+      if (!nearby && !cityInName) continue;
+      const photo = await commonsPhoto(
+        page.title.replace(/^File:/, ""),
+        city,
+        title,
+        signal,
+      );
+      if (photo) return photo;
+    }
+  }
+  return undefined;
+}
 
 export async function findRoutePlace(
   title: string,
@@ -19,12 +75,20 @@ export async function findRoutePlace(
   const centers: PlaceCandidate[] = [];
   const candidates: PlaceCandidate[] = [];
   for (const name of cities) {
-    const matches = await findPlaces(name, name, signal, false);
-    const center = matches.find(
-      (p) =>
-        placeName(p.title).replace(/[시市도都]$/, "") ===
-        placeName(name).replace(/[시市도都]$/, ""),
-    );
+    let center: PlaceCandidate | undefined;
+    // "Tokyo Ueno" is a city plus district, not a canonical city article.
+    // Try progressively shorter prefixes, accepting only exact article names.
+    const words = name.split(/\s+/);
+    for (let n = words.length; n >= Math.max(1, words.length - 2); n--) {
+      const search = words.slice(0, n).join(" ");
+      const matches = await findPlaces(search, search, signal, false);
+      center = matches.find(
+        (p) =>
+          placeName(p.title).replace(/[시市도都]$/, "") ===
+          placeName(search).replace(/[시市도都]$/, ""),
+      );
+      if (center) break;
+    }
     if (!center) continue;
     centers.push(center);
     candidates.push(
@@ -40,7 +104,15 @@ export async function findRoutePlace(
   // Local businesses and station entrances often have no Wikipedia article.
   // Search exact local names in OSM before falling back to article coordinates.
   if (!photos) {
-    const openMap = await findOpenMapPlace(title, aliases, centers, signal);
+    const openMap = await findOpenMapPlace(
+      title,
+      aliases,
+      centers,
+      signal,
+    ).catch(() => {
+      signal?.throwIfAborted();
+      return undefined;
+    });
     if (openMap) return [openMap];
   }
   let match = routeCandidate(title, candidates, centers);

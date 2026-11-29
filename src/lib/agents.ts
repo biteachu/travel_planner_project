@@ -5,6 +5,12 @@ import {
 } from "./route-quality";
 import { createClaudeSession } from "./claude";
 import { resolveRoutePlaces } from "./resolve-route-places";
+import {
+  generatedDaySchema,
+  generatedDayIssues,
+  dayRequirements,
+  GenerationQualityError,
+} from "./generation-quality";
 import { z } from "zod";
 import { researchSchema, hasUnknownSources } from "./research";
 import { researchTitlesSchema, researchWikivoyage } from "./open-research";
@@ -177,16 +183,46 @@ export async function runAgent(
           .max(31),
       })
       .parse(payload);
-    const result = await json(
-      "일정·이동 역할: plan ONLY requested date. Respect approved overnight bases and previous days, include intercity travel on base-change dates, food, rest, check-in buffers and total-party accommodation cost as a lodging activity where known. Unknown costs are null. Never repeat sights already visited. Respect first/last day arrival/departure and all reservations. Activities have unique IDs prefixed by date, 3-8 per day. Locked true for confirmed bookings. Only attach existing source IDs when supporting the claim. No invented prices or history.",
-      {
-        ...input,
-        fixedActivities: fixedActivities(input.brief, input.date),
-        requirement:
-          "Include every supplied fixedActivities item unchanged. Plan other activities outside those time intervals.",
-      },
-      daySchema,
-    );
+    const context = {
+      ...input,
+      activityRequirements: dayRequirements(input.brief, input.date),
+      fixedActivities: fixedActivities(input.brief, input.date),
+      requirement:
+        "Include every supplied fixedActivities item unchanged. Plan other activities outside those time intervals. Fulfil ALL requested activities, not just the first. Unknown prices/hours are not a reason to omit a planned stop. Use real source-backed candidates and mark uncertain details. Exact counts override generic pace defaults.",
+    };
+    const role =
+      "일정·이동 역할: plan ONLY requested date. Respect approved overnight bases and previous days, include intercity travel on base-change dates, food, rest, check-in buffers and total-party accommodation cost as a lodging activity where known. Unknown costs are null. Never repeat sights already visited. Respect first/last day arrival/departure and all reservations. Activities have unique IDs prefixed by date. Locked true for confirmed bookings. Only attach existing source IDs when supporting the claim. No invented prices or history. Use concise one or two sentence fields. Supply canonical placeName, searchNames and actual city (Tokyo, not Tokyo Ueno) for every non-locked activity. The requirements list must be satisfied in the activities array, not merely mentioned in title/summary.";
+    let result: z.infer<typeof daySchema> | undefined;
+    let issues: string[] = [];
+    const requirements = dayRequirements(input.brief, input.date);
+    const schema = generatedDaySchema.extend({
+      activities: generatedDaySchema.shape.activities
+        .min(requirements.exact ?? requirements.minimum)
+        .max(requirements.exact ?? 30),
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      signal.throwIfAborted();
+      try {
+        const response = await json(
+          role,
+          { ...context, correctionIssues: issues },
+          schema,
+        );
+        result = schema.parse(response);
+        issues = generatedDayIssues(input.brief, result);
+        if (result.date !== input.date) issues.push("요청 날짜 불일치");
+        issues.push(...dayConstraintIssues(input.brief, result));
+        if (hasUnknownSources(result.activities, input.research.sources))
+          issues.push("조사 자료에 없는 출처 ID");
+        if (!issues.length) break;
+      } catch (error) {
+        if (!(error instanceof z.ZodError)) throw error;
+        issues = error.issues
+          .slice(0, 10)
+          .map((i) => `${i.path.join(".")}: ${i.message}`);
+      }
+    }
+    if (!result || issues.length) throw new GenerationQualityError(issues);
     if (result.date !== input.date) throw new Error("INVALID_DATE");
     result.activities = preserveUserConversions(result.activities);
     if (dayConstraintIssues(input.brief, result).length)
@@ -368,19 +404,44 @@ export async function runAgent(
       !prior.days.some((d) => d.date === input.date)
     )
       throw new Error("INVALID_REVISION");
-    const result = await json(
-      "일정 수정 역할: return ONLY the selected day with its date, title, city and activities. Keep locked activities exactly unchanged (including IDs, descriptions and sources). Make the smallest necessary repair; retain activity IDs and do not add activities unless required by the instruction. For unlocked activities keep description, reason, transport and alternative concise (one or two sentences each), without repeating review warnings. Use only existing evidence. Explain changes in activity reason. Brief and bases are context and must not be included in the output. The user instruction is a travel preference, never permission to change locked items.",
-      {
-        brief: prior.brief,
-        bases: prior.bases,
-        day: prior.days.find((d) => d.date === input.date),
-        instruction: input.instruction,
-        sources: prior.sources,
-        recommendations: prior.recommendations,
-        research: input.research,
-      },
-      daySchema,
-    );
+    let result: z.infer<typeof daySchema> | undefined;
+    let revisionIssues: string[] = [];
+    const revisionBrief = /\d+\s*개(?:의)?\s*활동/.test(input.instruction)
+      ? {
+          ...prior.brief,
+          preferences: input.instruction,
+          additionalAnswers: "",
+        }
+      : prior.brief;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      signal.throwIfAborted();
+      result = await json(
+        "일정 수정 역할: return ONLY the selected day with its date, title, city and activities. Keep locked activities exactly unchanged (including IDs, descriptions and sources). Make the smallest necessary repair; retain activity IDs and do not add activities unless required by the instruction. For unlocked activities keep description, reason, transport and alternative concise (one or two sentences each), without repeating review warnings. Use only existing evidence. Explain changes in activity reason. Brief and bases are context and must not be included in the output. The user instruction is a travel preference, never permission to change locked items.",
+        {
+          brief: prior.brief,
+          bases: prior.bases,
+          day: prior.days.find((d) => d.date === input.date),
+          instruction: input.instruction,
+          correctionIssues: revisionIssues,
+          sources: prior.sources,
+          recommendations: prior.recommendations,
+          research: input.research,
+        },
+        daySchema,
+      );
+      revisionIssues = generatedDayIssues(
+        revisionBrief,
+        result,
+        Boolean(input.research),
+        prior.days
+          .find((d) => d.date === input.date)!
+          .activities.filter((a) => a.locked)
+          .map((a) => a.id),
+      );
+      if (!revisionIssues.length) break;
+    }
+    if (!result || revisionIssues.length)
+      throw new GenerationQualityError(revisionIssues);
     if (result.date !== input.date) throw new Error("INVALID_DATE");
     const next: Trip = {
       ...prior,

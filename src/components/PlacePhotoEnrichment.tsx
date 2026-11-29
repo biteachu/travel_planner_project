@@ -30,7 +30,8 @@ export function PlacePhotoEnrichment({
     )
     .join("|");
   useEffect(() => {
-    if (!trip.isExample && guideSignature && !controller.current) void collect();
+    if (!trip.isExample && guideSignature && !controller.current)
+      void collect();
     return () => {
       controller.current?.abort();
       controller.current = null;
@@ -50,8 +51,9 @@ export function PlacePhotoEnrichment({
           .filter(
             (a) =>
               a.kind !== "이동" &&
-              a.kind !== "숙박" &&
-              !activityPhoto(trip, a.id, a.title, day.city),
+              (!activityPhoto(trip, a.id, a.title, day.city) ||
+                activityPhoto(trip, a.id, a.title, day.city)?.contextual ===
+                  true),
           )
           .map((a) => ({ a, city: day.city })),
       )
