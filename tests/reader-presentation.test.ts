@@ -2,6 +2,18 @@ import { it, expect } from "vitest";
 import { dayHeading, readerText } from "../src/lib/reader-text";
 import { dayPlaces } from "../src/lib/guide-visuals";
 import { tokyoExample } from "../src/lib/public-example";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Guidebook } from "../src/components/Guidebook";
+
+it("실제 가이드북의 Fragment 내부 본문에도 존댓말을 적용한다", () => {
+  const html = renderToStaticMarkup(
+    createElement(Guidebook, { trip: tokyoExample }),
+  );
+  expect(html).toContain("아사쿠사역에서 내립니다.");
+  expect(html).not.toContain("아사쿠사역에서 내린다.");
+  expect(html).toContain("가격은 현장에서 확인합니다.");
+});
 
 it("독자용 문체를 정리하되 조건과 시간을 보존한다", () => {
   expect(readerText("16:45에 종료한다. 시간이 있다면 이동한다.")).toBe(

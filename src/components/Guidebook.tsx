@@ -10,7 +10,13 @@ import {
   defaultExportOptions,
   type ExportOptions,
 } from "../lib/export-options";
-import { Children, cloneElement, isValidElement, type ReactNode } from "react";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  Fragment,
+  type ReactNode,
+} from "react";
 import { formatMoneyText } from "../lib/number-format";
 import { compactText, activityPhoto } from "../lib/guide-visuals";
 import { readerText, dayHeading } from "../lib/reader-text";
@@ -23,7 +29,7 @@ function formatAmounts(node: ReactNode): ReactNode {
     if (typeof child === "number") return child.toLocaleString("ko-KR");
     if (
       isValidElement<{ children?: ReactNode }>(child) &&
-      typeof child.type === "string" &&
+      (typeof child.type === "string" || child.type === Fragment) &&
       child.props.children
     )
       return cloneElement(child, {}, formatAmounts(child.props.children));
