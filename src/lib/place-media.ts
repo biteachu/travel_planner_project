@@ -1,5 +1,6 @@
 import { photoSchema, placeSchema, type PlaceCandidate } from "./guide-visuals";
 import { readLimitedBody } from "./request-body";
+import { findOpenMapPlace } from "./open-map-places";
 import {
   placeName,
   routeCities,
@@ -13,7 +14,7 @@ export async function findRoutePlace(
   signal?: AbortSignal,
   photos = false,
   aliases: string[] = [],
-) {
+): Promise<PlaceCandidate[]> {
   const cities = routeCities(city);
   const centers: PlaceCandidate[] = [];
   const candidates: PlaceCandidate[] = [];
@@ -21,8 +22,8 @@ export async function findRoutePlace(
     const matches = await findPlaces(name, name, signal, false);
     const center = matches.find(
       (p) =>
-        placeName(p.title).replace(/[시市]$/, "") ===
-        placeName(name).replace(/[시市]$/, ""),
+        placeName(p.title).replace(/[시市도都]$/, "") ===
+        placeName(name).replace(/[시市도都]$/, ""),
     );
     if (!center) continue;
     centers.push(center);
@@ -36,6 +37,12 @@ export async function findRoutePlace(
     );
   }
   if (!centers.length) return [];
+  // Local businesses and station entrances often have no Wikipedia article.
+  // Search exact local names in OSM before falling back to article coordinates.
+  if (!photos) {
+    const openMap = await findOpenMapPlace(title, aliases, centers, signal);
+    if (openMap) return [openMap];
+  }
   let match = routeCandidate(title, candidates, centers);
   async function attachPhoto(candidate: PlaceCandidate) {
     const exact = await findPlaces(candidate.title, city, signal, true);
@@ -49,12 +56,30 @@ export async function findRoutePlace(
   }
   // Search each explicit canonical name in its own language. Prefixing an
   // English name with a Korean city would incorrectly force the Korean wiki.
-  for (const alias of [...new Set([title, ...aliases])].slice(0, 4)) {
+  const names = [...new Set([title, ...aliases])];
+  // A station article may cover the whole interchange. Keep that distinction
+  // visible rather than claiming an exact platform or entrance.
+  const stationNames = names
+    .filter((n) => /^(JR\s*|JR(?=[一-龯])|Tokyo Metro\s+|東京メトロ)/i.test(n))
+    .map((n) => n.replace(/^(JR\s*|Tokyo Metro\s+|東京メトロ)/i, ""));
+  for (const alias of [...new Set([...names, ...stationNames])].slice(0, 7)) {
     const found = await findPlaces(alias, city, signal, false);
     const candidate = routeCandidate(alias, found, centers);
     if (!candidate) continue;
     match ??= candidate;
-    if (!photos) return [candidate];
+    if (!photos)
+      return [
+        {
+          ...candidate,
+          reference: stationNames.includes(alias),
+          ...(stationNames.includes(alias)
+            ? {
+                locationNote:
+                  "역 전체의 기준 좌표 · 실제 승강장과 출입구는 현장에서 확인해 주세요.",
+              }
+            : {}),
+        },
+      ];
     const photographed = await attachPhoto(candidate);
     if (photographed) return [photographed];
   }

@@ -4,6 +4,7 @@ import {
   routeQualityIssues,
 } from "./route-quality";
 import { createClaudeSession } from "./claude";
+import { resolveRoutePlaces } from "./resolve-route-places";
 import { z } from "zod";
 import { researchSchema, hasUnknownSources } from "./research";
 import { researchTitlesSchema, researchWikivoyage } from "./open-research";
@@ -31,6 +32,7 @@ export const stageSchema = z.enum([
   "curate",
   "budget",
   "review",
+  "locate",
   "revise",
 ]);
 export async function runAgent(
@@ -205,6 +207,10 @@ export async function runAgent(
     reconcilePlaceGuides(input.trip),
     input.research,
   );
+  if (stage === "locate") {
+    if (!input.date) throw new Error("INVALID_ROUTE_DATE");
+    return { result: await resolveRoutePlaces(prior, input.date, signal) };
+  }
   if (stage === "budget") {
     const result = await json(
       "예산 역할: inspect total-party lodging, meals, activities and local transport against budget. Null means unknown, never zero. Identify missing overnight lodging costs and currency inconsistencies. Suggest realistic reduction options without inventing prices. Do not change any activities or confirmed reservations.",

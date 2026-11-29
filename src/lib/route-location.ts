@@ -51,7 +51,7 @@ export function routeCandidate(
   const term = normalize(routeSearchTerm(title));
   if (term.length < 3 || !centers.length) return undefined;
   // A city-wide or homonymous result must not silently become the activity location.
-  return candidates
+  const matches = candidates
     .filter(
       (p) =>
         (normalize(p.title) === term ||
@@ -66,5 +66,12 @@ export function routeCandidate(
       (a, b) =>
         Math.min(...centers.map((c) => distanceKm(a, c))) -
         Math.min(...centers.map((c) => distanceKm(b, c))),
-    )[0];
+    );
+  const exact = matches.find(
+    (p) => !/[（(]/.test(p.title) || p.title === title,
+  );
+  if (exact) return exact;
+  // Parenthetical station operators cannot be discarded when multiple nearby
+  // namesakes remain. A single geographically verified result is acceptable.
+  return matches.length === 1 ? matches[0] : undefined;
 }

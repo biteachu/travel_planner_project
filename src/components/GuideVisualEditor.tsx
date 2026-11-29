@@ -158,7 +158,9 @@ export function GuideVisualEditor({
               lat: match.lat,
               lon: match.lon,
               sourceUrl: match.sourceUrl,
-              reference,
+              reference: reference || match.reference,
+              candidate: activity.venueCandidate === true,
+              locationNote: match.locationNote,
             },
           ],
         }));

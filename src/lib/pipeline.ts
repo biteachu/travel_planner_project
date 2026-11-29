@@ -24,6 +24,7 @@ export const checkpointSchema = z.object({
   trip: tripSchema.nullable(),
   repairCount: z.number().int().min(0).max(2).optional(),
   repairDate: z.string().optional(),
+  locationsCompleted: z.number().int().min(0).max(31).optional(),
   baseWarnings: z.array(z.string().max(5000)).max(100).optional(),
   phase: z.enum([
     "research",
@@ -31,6 +32,7 @@ export const checkpointSchema = z.object({
     "budget",
     "curate",
     "review",
+    "locations",
     "repair",
     "complete",
   ]),
@@ -51,7 +53,7 @@ function researchTargets(outline: Outline) {
 export function generationWorkload(brief: Brief, outline: Outline) {
   const research = researchTargets(outline).length;
   const days = datesBetween(brief.startDate, brief.endDate).length;
-  return { research, days, calls: research + days + 3 };
+  return { research, days, calls: research + days * 2 + 3 };
 }
 export function createCheckpoint(brief: Brief, outline: Outline): Checkpoint {
   return checkpointSchema.parse({
@@ -146,6 +148,26 @@ export async function advancePipeline(
     }
     return state;
   }
+  if (state.phase === "locations") {
+    if (!state.trip) throw new Error("여행책이 없습니다.");
+    const index = state.locationsCompleted || 0;
+    const day = state.trip.days[index];
+    if (day) {
+      const response = z.object({ result: tripSchema }).parse(
+        await call("locate", {
+          trip: state.trip,
+          date: day.date,
+          research: state.research,
+        }),
+      );
+      // The location stage may update visuals only, never schedule or reservations.
+      state.trip = { ...state.trip, visuals: response.result.visuals };
+      state.locationsCompleted = index + 1;
+    }
+    if ((state.locationsCompleted || 0) >= state.trip.days.length)
+      state.phase = "review";
+    return state;
+  }
   if (state.phase === "repair") {
     if (!state.trip || !state.repairDate || (state.repairCount || 0) >= 2)
       throw new Error("자동 수정 상태를 확인해 주세요.");
@@ -183,7 +205,8 @@ export async function advancePipeline(
     );
     state.days = next.days;
     state.repairCount = (state.repairCount || 0) + 1;
-    state.phase = "review";
+    state.locationsCompleted = 0;
+    state.phase = "locations";
     return state;
   }
   if (
@@ -270,7 +293,7 @@ export async function advancePipeline(
       state.phase === "budget"
         ? "curate"
         : state.phase === "curate"
-          ? "review"
+          ? "locations"
           : "complete";
     return state;
   }
@@ -284,6 +307,8 @@ export function pipelineLabel(s: Checkpoint) {
   if (s.phase === "budget") return "예산: 경비 누락과 초과를 확인하고 있습니다";
   if (s.phase === "curate") return "큐레이터: 현지 이야기를 정리하고 있습니다";
   if (s.phase === "review") return "검토: 일정과 출처를 확인하고 있습니다";
+  if (s.phase === "locations")
+    return `지도 위치 보완: ${(s.locationsCompleted || 0) + 1} / ${s.days.length}일차 · 공개 자료에서 좌표를 찾고 있습니다`;
   if (s.phase === "repair")
     return `자동 수정: ${(s.repairCount || 0) + 1} / 2 · ${s.repairDate}`;
   return "가이드북 생성 완료";

@@ -41,10 +41,12 @@ it("예산·큐레이터·검토에 조사 원문과 문장별 출처를 함께 
     supports: [],
   };
   const caller = vi.fn().mockResolvedValue({ result: trip });
-  for (let i = 0; i < 3; i++) state = await advancePipeline(state, caller);
+  for (let i = 0; i < 3 + trip.days.length; i++)
+    state = await advancePipeline(state, caller);
   expect(caller.mock.calls.map((call) => call[0])).toEqual([
     "budget",
     "curate",
+    ...trip.days.map(() => "locate"),
     "review",
   ]);
   for (const call of caller.mock.calls)

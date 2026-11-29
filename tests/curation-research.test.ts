@@ -85,7 +85,7 @@ it("new-trip curation adds real retrieved evidence and carries it into review", 
       session,
     ),
   );
-  expect(state.phase).toBe("review");
+  expect(state.phase).toBe("locations");
   expect(state.research?.text).toContain("Funaoka Onsen details");
   expect(state.research?.sources[0].id).toBe(
     state.trip?.placeGuides?.[0].sourceIds[0],

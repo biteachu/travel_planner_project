@@ -249,6 +249,21 @@ export default function Home() {
     const t = setTimeout(() => setNotice(""), 6000);
     return () => clearTimeout(t);
   }, [notice]);
+  function startNewTrip() {
+    setBrief({ ...blank, interests: [] });
+    setStep(0);
+    setOutline(null);
+    setRequest("");
+    setDraftStatus("");
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {
+      setDraftStatus(
+        "이전 입력 초안을 지우지 못했습니다. 저장소 설정을 확인해 주세요.",
+      );
+    }
+    navigate("create");
+  }
   function navigate(v: View) {
     revisionContext.current++;
     setCandidate(null);
@@ -955,7 +970,7 @@ export default function Home() {
                   <button
                     className="primary"
                     onClick={() => {
-                      navigate("create");
+                      startNewTrip();
                     }}
                   >
                     내 여행책 만들기 <Plus size={18} />
@@ -1352,6 +1367,7 @@ export default function Home() {
             <p className="quiet-note">
               기본 생성은 거점 조사{" "}
               {generationWorkload(brief, outline).research}회, 날짜별 일정{" "}
+              {generationWorkload(brief, outline).days}회, 지도 위치 보완{" "}
               {generationWorkload(brief, outline).days}회, 예산·설명·검토 3회로
               총 {generationWorkload(brief, outline).calls}회의 단계 요청을
               진행합니다. 실패 후 재시도와 도구 내부 검색은 추가 사용량이 발생할
@@ -1892,7 +1908,7 @@ export default function Home() {
                 <BookOpen size={40} />
                 <h2>아직 첫 장을 쓰기 전이에요</h2>
                 <p>예시를 보관하거나 새 여행을 만들어 보세요.</p>
-                <button className="primary" onClick={() => navigate("create")}>
+                <button className="primary" onClick={startNewTrip}>
                   여행 만들기
                 </button>
               </div>

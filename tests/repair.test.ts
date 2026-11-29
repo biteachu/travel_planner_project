@@ -47,7 +47,7 @@ it("검토가 계속 수정을 요청해도 두 차례 후 종료하고 경고�
         }
       : {}),
   }));
-  for (let i = 0; i < 5; i++)
+  for (let i = 0; i < 5 + state.days.length * 2; i++)
     state = await advancePipeline(
       checkpointSchema.parse(JSON.parse(JSON.stringify(state))),
       call,
@@ -91,6 +91,11 @@ it("선택하지 않은 날짜를 보존하고 해결된 시간 경고는 재검
   proposed.days[1].title = "변경하면 안 되는 날";
   state = await advancePipeline(state, async () => ({ result: proposed }));
   expect(state.trip!.days[1].title).toBe(original.days[1].title);
+  while (state.phase === "locations") {
+    state = await advancePipeline(state, async (_stage, payload: any) => ({
+      result: payload.trip,
+    }));
+  }
   state = await advancePipeline(state, async (_stage, payload: any) => ({
     result: payload.trip,
     repairDates: [],

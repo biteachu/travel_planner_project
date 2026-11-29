@@ -72,6 +72,8 @@ export type GuidePhoto = z.infer<typeof photoSchema>;
 export type GuidePlace = z.infer<typeof placeSchema>;
 export type Visuals = z.infer<typeof visualsSchema>;
 export type PlaceCandidate = {
+  reference?: boolean;
+  locationNote?: string;
   title: string;
   lat: number;
   lon: number;

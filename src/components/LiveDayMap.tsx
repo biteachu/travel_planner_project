@@ -78,14 +78,15 @@ export function LiveDayMap({
           activityId: activity.id,
           activityTitle: activity.title,
           city: day.city,
-          reference,
+          reference: reference || match.reference,
+          candidate: activity.venueCandidate === true,
         });
         if (parsed.success) found.push(parsed.data);
       }
       onPlaces(found);
       setMessage(
         found.length
-          ? `${found.length}개 일정의 기준 장소를 연결했습니다. 숙소·식당이 미정인 일정은 주변 역 등 기준 장소이며 정확한 업체 위치가 아닙니다.`
+          ? `${found.length}개 일정의 장소를 연결했습니다. 역·상점가는 기준 지점으로 표시되며, 식당·숙소 추천 후보는 예약 확정이 아닙니다.`
           : failed
             ? "위치 조회 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요."
             : "구체적인 장소명이 없는 일정은 위치를 확정할 수 없습니다. ‘사진·지도 보완’에서 기준 장소를 선택할 수 있습니다.",
@@ -236,6 +237,20 @@ export function LiveDayMap({
             지도 지명은 한국어, 영어 순으로 표시하며 번역이 없는 지명은 현지어로
             표시됩니다. 한국어 Google 지도로도 전환할 수 있습니다.
           </p>
+          {points.some(
+            (p) => new URL(p.sourceUrl).hostname === "www.openstreetmap.org",
+          ) && (
+            <p className="route-note">
+              보완한 장소 좌표: ©{" "}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+              >
+                OpenStreetMap contributors · ODbL
+              </a>
+            </p>
+          )}
         </section>
       )}
     </div>
