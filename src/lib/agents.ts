@@ -7,7 +7,7 @@ import { createClaudeSession } from "./claude";
 import { z } from "zod";
 import { researchSchema, hasUnknownSources } from "./research";
 import { researchTitlesSchema, researchWikivoyage } from "./open-research";
-import { guideContentIssues } from "./guide-content";
+import { guideContentIssues, reconcilePlaceGuides } from "./guide-content";
 import {
   briefSchema,
   outlineSchema,
@@ -201,7 +201,10 @@ export async function runAgent(
       research: researchSchema.nullable().optional(),
     })
     .parse(payload);
-  let prior = bindResearchedPlaces(input.trip, input.research);
+  let prior = bindResearchedPlaces(
+    reconcilePlaceGuides(input.trip),
+    input.research,
+  );
   if (stage === "budget") {
     const result = await json(
       "예산 역할: inspect total-party lodging, meals, activities and local transport against budget. Null means unknown, never zero. Identify missing overnight lodging costs and currency inconsistencies. Suggest realistic reduction options without inventing prices. Do not change any activities or confirmed reservations.",
@@ -395,7 +398,9 @@ export async function runAgent(
     if (issues.some((x) => x.includes("고정")))
       throw new Error("LOCKED_CHANGED");
     next.warnings = [...new Set([...prior.warnings, ...issues])];
-    return { result: bindResearchedPlaces(next, input.research) };
+    return {
+      result: bindResearchedPlaces(reconcilePlaceGuides(next), input.research),
+    };
   }
   throw new Error("INVALID_STAGE");
 }

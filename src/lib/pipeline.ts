@@ -14,7 +14,7 @@ import {
 } from "./trip";
 
 import { researchSchema, hasUnknownSources, mergeResearch } from "./research";
-import { guideContentIssues } from "./guide-content";
+import { guideContentIssues, reconcilePlaceGuides } from "./guide-content";
 export const checkpointSchema = z.object({
   brief: briefSchema,
   outline: outlineSchema,
@@ -177,7 +177,10 @@ export async function advancePipeline(
     if (violations.length) throw new Error(violations.join(" "));
     if (hasUnknownSources(selected.activities, prior.sources))
       throw new Error("자동 수정안에 조사하지 않은 출처가 있습니다.");
-    state.trip = next;
+    state.trip = bindResearchedPlaces(
+      reconcilePlaceGuides(next),
+      state.research,
+    );
     state.days = next.days;
     state.repairCount = (state.repairCount || 0) + 1;
     state.phase = "review";

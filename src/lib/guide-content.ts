@@ -1,6 +1,35 @@
 import type { Trip } from "./trip";
 import { hasUnknownSources } from "./research";
 
+/** A revision may rename an activity without changing its actual destination. */
+export function reconcilePlaceGuides(trip: Trip): Trip {
+  const activities = trip.days.flatMap((day) => day.activities);
+  const normalize = (s: string) =>
+    s
+      .normalize("NFKC")
+      .toLocaleLowerCase()
+      .replace(/[\s·'’\-]/g, "");
+  const guides = (trip.placeGuides || []).flatMap((guide) => {
+    const activity = activities.find((a) => a.id === guide.activityId);
+    if (activity?.title === guide.activityTitle) return [guide];
+    const names = new Set(
+      [guide.name, ...(guide.searchNames || [])].map(normalize),
+    );
+    const matches = activities.filter((a) =>
+      [a.placeName || "", ...(a.searchNames || [])].some(
+        (name) => name && names.has(normalize(name)),
+      ),
+    );
+    const match =
+      matches.find((a) => a.id === guide.activityId) ||
+      (matches.length === 1 ? matches[0] : undefined);
+    return match
+      ? [{ ...guide, activityId: match.id, activityTitle: match.title }]
+      : [];
+  });
+  return { ...trip, placeGuides: guides };
+}
+
 /** Curated content may enrich a book, but may not change the user's itinerary. */
 export function guideContentIssues(trip: Trip) {
   const issues: string[] = [];
