@@ -35,3 +35,10 @@ export function dayHeading(title: string) {
   const boundary = prefix.lastIndexOf(" ");
   return `${prefix.slice(0, boundary > 18 ? boundary : 36)}…`;
 }
+
+export function activityHeading(title: string) {
+  return title.replace(
+    /\s*·\s*(?:(?:식당|찻집|카페|숙소|2박 숙소|연박 숙소)\s*)?추천 후보$/,
+    "",
+  );
+}

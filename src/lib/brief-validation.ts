@@ -24,9 +24,9 @@ const messages: Record<string, string> = {
 };
 export function briefErrors(brief: Brief): Record<string, string> {
   const result = briefSchema.safeParse(brief);
-  if (result.success) return {};
+
   const errors: Record<string, string> = {};
-  for (const issue of result.error.issues) {
+  for (const issue of result.success ? [] : result.error.issues) {
     const key = String(issue.path[0] ?? "fixedEvents");
     errors[key] ??=
       issue.code === "custom" && /[가-힣]/.test(issue.message)
@@ -34,5 +34,24 @@ export function briefErrors(brief: Brief): Record<string, string> {
         : (messages[key] ??
           "입력 내용을 확인해 주세요. 글은 5,000자 이내로 작성해 주세요.");
   }
+  if (!brief.country.trim()) errors.country = "여행할 나라를 입력해 주세요.";
+  if (brief.rooms > brief.people)
+    errors.rooms =
+      "객실 수는 여행 인원보다 많을 수 없습니다. 인원과 객실 수를 확인해 주세요.";
   return errors;
+}
+
+// Warnings are advisory and do not invalidate historical saved trips.
+export function briefWarnings(
+  brief: Brief,
+  today: string,
+): Record<string, string> {
+  return today &&
+    /^\d{4}-\d{2}-\d{2}$/.test(brief.startDate) &&
+    brief.startDate < today
+    ? {
+        startDate:
+          "과거 날짜를 선택하셨습니다. 여행 시작일을 확인해 주세요. 지난 여행을 정리하는 경우 계속 진행할 수 있습니다.",
+      }
+    : {};
 }

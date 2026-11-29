@@ -50,7 +50,7 @@ describe("guidebook visuals", () => {
       }),
     );
     expect(directionsLinks(trip, 0)[0].label).toBe(
-      "Google Maps 길찾기 · 2–4번",
+      "Google Maps 길찾기 · 2·4번",
     );
   });
   it("keeps full warnings inside closed disclosure and adds top navigation", () => {

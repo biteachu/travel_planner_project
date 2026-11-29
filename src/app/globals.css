@@ -2674,3 +2674,9 @@ textarea {
   cursor: pointer;
   font-weight: 600;
 }
+
+.field-warning {
+  color: #805300;
+  display: block;
+  line-height: 1.6;
+}

@@ -1,4 +1,5 @@
 import { dayPlaces, directionsLinks } from "../lib/guide-visuals";
+import { activityHeading } from "../lib/reader-text";
 import type { Trip } from "../lib/trip";
 import type { ReactNode } from "react";
 export function DayRoute({
@@ -30,7 +31,7 @@ export function DayRoute({
             key={a.id}
             value={day.activities.findIndex((item) => item.id === a.id) + 1}
           >
-            {a.title}
+            {activityHeading(a.title)}
           </li>
         ))}
       </ol>
@@ -76,6 +77,14 @@ export function DayRoute({
             OpenStreetMap contributors · ODbL
           </a>
         </small>
+      )}
+      {links.length > 0 && (
+        <p className="route-note">
+          길찾기는 방문 장소를 연결합니다. 이동·휴식 일정은 길찾기 경유지에서
+          제외하며, 버튼의 번호가 포함된 일정입니다.
+          {links.length > 1 ? " 경유지가 많아 여러 구간으로 나누었습니다." : ""}
+          {!lodging ? " 숙박은 내보내기 설정에 따라 제외했습니다." : ""}
+        </p>
       )}
       <div className="route-links">
         {links.map((link) => (

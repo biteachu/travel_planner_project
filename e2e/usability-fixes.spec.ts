@@ -69,6 +69,48 @@ test("공개 API 설정과 로그아웃 상태는 사용 가능한 기능만 보
   await expect(page.getByRole("button", { name: "로그아웃" })).toHaveCount(0);
 });
 
+test("과거 날짜는 경고하고 인원보다 많은 객실은 차단한다", async ({ page }) => {
+  await page.getByRole("button", { name: "내 여행책 만들기" }).click();
+  await page.locator("#brief-country").fill("일본");
+  await page.locator("#brief-startDate").fill("2020-01-01");
+  await page.locator("#brief-endDate").fill("2020-01-03");
+  await page.locator("#brief-rooms").fill("5");
+  await expect(page.locator("#warning-startDate")).toContainText("과거 날짜");
+  await page.getByRole("button", { name: "다음 단계" }).click();
+  await expect(page.locator("#error-rooms")).toContainText("인원");
+  await expect(page.locator(".form-step")).toHaveText("1 / 3");
+  await page.locator("#brief-rooms").fill("1");
+  await page.getByRole("button", { name: "다음 단계" }).click();
+  await expect(page.locator(".form-step")).toHaveText("2 / 3");
+});
+
+test("공개 예시 본문·제목·비용과 길찾기 범위를 실제로 읽는다", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: /AI 실제 생성 예시/ }).click();
+  await expect(page.locator(".book-day > summary strong").first()).toHaveText(
+    "우에노의 연못과 시장, 소바 한 그릇",
+  );
+  await expect(
+    page.locator(".book-activity h3").filter({ hasText: "추천 후보" }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".activity-links").filter({ hasText: "₩0 (추정)" }),
+  ).toHaveCount(0);
+  const secondDay = page.locator(".book-day").nth(1);
+  if ((await secondDay.getAttribute("open")) === null)
+    await secondDay.locator("summary").first().click();
+  await expect(secondDay.locator(".activity-summary").first()).toContainText(
+    "내립니다.",
+  );
+  await expect(
+    secondDay.getByText(/이동·휴식 일정은 길찾기 경유지에서 제외/),
+  ).toBeVisible();
+  await expect(
+    secondDay.getByRole("link", { name: /Google Maps 길찾기/ }),
+  ).toContainText("2·3·4·7·8번");
+});
+
 test("읽기 위계, 일정 수와 핀 수, 즉시 지도 및 가계부 접기", async ({
   page,
 }) => {
@@ -95,7 +137,9 @@ test("읽기 위계, 일정 수와 핀 수, 즉시 지도 및 가계부 접기",
   await expect(page.locator(".journey-pin")).toHaveCount(6);
   await page.locator(".journey-days button").nth(1).click();
   await expect(page.locator(".journey-route-header")).toContainText("8개 일정");
-  await expect(page.locator(".journey-stop-list")).not.toContainText("OpenStreetMap");
+  await expect(page.locator(".journey-stop-list")).not.toContainText(
+    "OpenStreetMap",
+  );
   await page.getByRole("button", { name: "가계부·정산", exact: true }).click();
   await expect(page.locator(".ledger-members")).not.toHaveAttribute("open", "");
 });

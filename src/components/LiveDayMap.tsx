@@ -8,6 +8,7 @@ import {
   type PlaceCandidate,
 } from "../lib/guide-visuals";
 import type { Trip } from "../lib/trip";
+import { activityHeading } from "../lib/reader-text";
 import { routeTargets } from "../lib/route-targets";
 const RouteMap = dynamic(() => import("./RouteMap"), {
   ssr: false,
@@ -221,7 +222,7 @@ export function LiveDayMap({
                         <small>
                           {a.time} · {a.kind}
                         </small>
-                        <strong>{a.title}</strong>
+                        <strong>{activityHeading(a.title)}</strong>
                         <small>
                           {point
                             ? `${point.candidate ? "추천 후보" : "위치 연결"}${point.reference ? " · 주변 탐색 기준점" : ""}`

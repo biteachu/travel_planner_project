@@ -19,7 +19,7 @@ import {
 } from "react";
 import { formatMoneyText } from "../lib/number-format";
 import { compactText, activityPhoto } from "../lib/guide-visuals";
-import { readerText, dayHeading } from "../lib/reader-text";
+import { readerText, dayHeading, activityHeading } from "../lib/reader-text";
 import { DayRoute } from "./DayRoute";
 import { GuidePhoto } from "./GuidePhoto";
 
@@ -270,7 +270,7 @@ export function Guidebook({
             {trip.brief.lastDayEnd
               ? `마지막 날 ${trip.brief.lastDayEnd}까지`
               : "마지막 날 종료 제한 없음"}{" "}
-            (현지 시간, 사용자 입력)
+            (현지 시간)
           </p>
         )}
         <div className="base-grid">
@@ -358,12 +358,12 @@ export function Guidebook({
                 <div>
                   <span className="kind">
                     {a.kind}
-                    {a.locked ? " · 고정" : ""}
+                    {a.locked ? " · 고정" : a.venueCandidate ? " · 미예약" : ""}
                   </span>
                   <h3>
                     {!options.lodging && a.kind === "숙박"
                       ? "숙박 정보 생략"
-                      : a.title}
+                      : activityHeading(a.title)}
                   </h3>
                   {(options.lodging || a.kind !== "숙박") &&
                     activityPhoto(trip, a.id, a.title, day.city) && (
@@ -407,7 +407,13 @@ export function Guidebook({
                       <span>
                         {a.cost === null
                           ? "비용 확인 필요"
-                          : `${money(a.cost, trip.brief.currency)} (${a.costStatus})`}
+                          : a.cost === 0
+                            ? a.costStatus === "추정"
+                              ? "예상 추가 비용 없음"
+                              : a.costStatus === "미확인"
+                                ? "비용 확인 필요"
+                                : "추가 비용 없음"
+                            : `${money(a.cost, trip.brief.currency)} (${a.costStatus})`}
                       </span>
                     )}
                   </div>

@@ -174,7 +174,10 @@ export function directionsLinks(trip: Trip, index: number, lodging = true) {
     if (url.href.length <= 2048)
       links.push({
         url: url.href,
-        label: `Google Maps 길찾기 · ${stops[start].number}–${stops[end].number}번`,
+        label: `Google Maps 길찾기 · ${stops
+          .slice(start, end + 1)
+          .map((stop) => stop.number)
+          .join("·")}번`,
       });
     start = end;
   }

@@ -78,7 +78,7 @@ import {
   type Checkpoint,
 } from "../lib/pipeline";
 
-import { briefErrors, briefStep } from "../lib/brief-validation";
+import { briefErrors, briefStep, briefWarnings } from "../lib/brief-validation";
 
 type View = "home" | "create" | "outline" | "work" | "library";
 const blank: Brief = {
@@ -125,6 +125,8 @@ export default function Home() {
   const [recoveryBackup, setRecoveryBackup] = useState<string | null>(null);
   const recoveryBlocked = useRef(false);
   const [inputErrors, setInputErrors] = useState<Record<string, string>>({});
+  const [today, setToday] = useState("");
+  const warnings = briefWarnings(brief, today);
   const [signedIn, setSignedIn] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [step, setStep] = useState(0);
@@ -154,6 +156,10 @@ export default function Home() {
   const controller = useRef<AbortController | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
+    const now = new Date();
+    setToday(
+      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
+    );
     let active = true;
     let unsubscribe: (() => void) | undefined;
     void import("../lib/supabase")
@@ -240,7 +246,13 @@ export default function Home() {
     "aria-label": fieldLabels[name],
     id: `brief-${name}`,
     "aria-invalid": !!inputErrors[name],
-    "aria-describedby": inputErrors[name] ? `error-${name}` : undefined,
+    "aria-describedby":
+      [
+        inputErrors[name] ? `error-${name}` : "",
+        warnings[name] ? `warning-${name}` : "",
+      ]
+        .filter(Boolean)
+        .join(" ") || undefined,
   });
   useEffect(() => {
     fetch("/api/chatgpt/status")
@@ -862,6 +874,11 @@ export default function Home() {
           onChange={(e) => field("startDate", e.target.value)}
         />
         {fieldError("startDate")}
+        {warnings.startDate && (
+          <small id="warning-startDate" className="field-warning" role="status">
+            {warnings.startDate}
+          </small>
+        )}
       </label>
       <label>
         여행 종료일
