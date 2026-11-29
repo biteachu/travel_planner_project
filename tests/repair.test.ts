@@ -77,6 +77,18 @@ it("고정 일정을 바꾼 자동 수정은 반영하지 않는다", async () =
   expect(state.trip!.days[0].activities[0].time).not.toBe("23:00");
 });
 
+it("자동 수정이 일반 활동을 빠뜨려도 원본을 유지한다", async () => {
+  const state = reviewedState();
+  state.phase = "repair";
+  state.repairDate = state.trip!.days[0].date;
+  const original = structuredClone(state.trip!);
+  const changed = structuredClone(original);
+  changed.days[0].activities.pop();
+  await expect(advancePipeline(state, async () => ({ result: changed }))).rejects.toThrow("기존 활동이 누락");
+  expect(state.trip).toEqual(original);
+  expect(state.repairCount || 0).toBe(0);
+});
+
 it("선택하지 않은 날짜를 보존하고 해결된 시간 경고는 재검토에서 제거한다", async () => {
   let state = reviewedState();
   const original = structuredClone(state.trip!);

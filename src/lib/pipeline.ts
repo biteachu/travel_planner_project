@@ -183,6 +183,9 @@ export async function advancePipeline(
     const proposed = z.object({ result: tripSchema }).parse(response).result;
     const selected = proposed.days.find((day) => day.date === state.repairDate);
     if (!selected) throw new Error("수정 대상 날짜가 응답에 없습니다.");
+    const originalDay = prior.days.find((day) => day.date === state.repairDate)!;
+    if (originalDay.activities.some((activity) => !selected.activities.some((next) => next.id === activity.id)))
+      throw new Error("자동 수정안에서 기존 활동이 누락되어 적용하지 않았습니다. 원래 일정은 유지됩니다.");
     const next: Trip = {
       ...prior,
       days: prior.days.map((day) =>

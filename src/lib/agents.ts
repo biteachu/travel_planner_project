@@ -376,6 +376,7 @@ export async function runAgent(
         day: prior.days.find((d) => d.date === input.date),
         instruction: input.instruction,
         sources: prior.sources,
+        recommendations: prior.recommendations,
         research: input.research,
       },
       daySchema,
