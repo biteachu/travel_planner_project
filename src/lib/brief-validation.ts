@@ -35,6 +35,8 @@ export function briefErrors(brief: Brief): Record<string, string> {
           "입력 내용을 확인해 주세요. 글은 5,000자 이내로 작성해 주세요.");
   }
   if (!brief.country.trim()) errors.country = "여행할 나라를 입력해 주세요.";
+  if (!brief.startDate) errors.startDate = "여행 시작일을 선택해 주세요.";
+  if (!brief.endDate) errors.endDate = "여행 종료일을 선택해 주세요.";
   if (brief.rooms > brief.people)
     errors.rooms =
       "객실 수는 여행 인원보다 많을 수 없습니다. 인원과 객실 수를 확인해 주세요.";

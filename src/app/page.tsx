@@ -352,7 +352,16 @@ export default function Home() {
     if (!draftReady || (view !== "create" && view !== "outline")) return;
     try {
       localStorage.setItem(draftKey, encodeDraft({ brief, step }));
-      setDraftStatus("입력 내용을 이 브라우저에 자동 보관했습니다.");
+      const hasInput = Object.entries(brief).some(
+        ([name, value]) =>
+          JSON.stringify(value ?? "") !==
+          JSON.stringify(blank[name as keyof Brief] ?? ""),
+      );
+      setDraftStatus(
+        hasInput
+          ? "입력 내용을 이 브라우저에 자동 보관했습니다."
+          : "입력하면 이 브라우저에 자동으로 보관됩니다.",
+      );
     } catch {
       setDraftStatus(
         "입력 초안을 보관하지 못했습니다. 새로고침 전에 내용을 복사해 주세요.",

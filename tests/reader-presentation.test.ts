@@ -6,6 +6,34 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Guidebook } from "../src/components/Guidebook";
 import rawExample from "../src/lib/tokyo-example.json";
+import { directionsLinks } from "../src/lib/guide-visuals";
+
+it("상세 안내는 본문을 중복하지 않고 공개 장소 해설은 완성된 내용만 표시한다", () => {
+  const html = renderToStaticMarkup(
+    createElement(Guidebook, { trip: tokyoExample }),
+  );
+  const description = tokyoExample.days[0].activities[1].description;
+  expect(html.split(description).length - 1).toBe(1);
+  expect(html.includes("이 장소의 사진을 아직 연결하지 못했습니다")).toBe(
+    false,
+  );
+  expect(html.includes("역사적 배경을 뒷받침하는 자료는 아직 부족합니다")).toBe(
+    false,
+  );
+  expect(rawExample.placeGuides.every((g) => /[가-힣]/.test(g.name))).toBe(
+    true,
+  );
+});
+it("카페 휴식은 경유하고 같은 숙소에서 쉬는 일정은 제외한다", () => {
+  expect(directionsLinks(tokyoExample, 1)[0].label).toContain("2·3·4·5·7번");
+  const trip = structuredClone(tokyoExample);
+  trip.days[1].activities[4].placeName = trip.days[1].activities[7].placeName;
+  expect(
+    directionsLinks(trip, 1)
+      .map((l) => l.label)
+      .join(" "),
+  ).not.toMatch(/·5(?:·|번)/);
+});
 
 it("공개 예시 원문부터 존댓말과 짧은 제목을 사용한다", () => {
   expect(rawExample.days[1].activities[0].description).toContain("내립니다.");
@@ -24,8 +52,8 @@ it("가이드북 표기는 간결하고 길찾기 제외 기준은 설명한다"
   );
   expect(html.includes("현지 시간, 사용자 입력")).toBe(false);
   expect(html.includes("₩0 (추정)")).toBe(false);
-  expect(html).toContain("이동·휴식 일정은 길찾기 경유지에서 제외");
-  expect(html).toContain("2·3·4·7·8번");
+  expect(html).toContain("별도 방문지가 없는 휴식·숙소 내 휴식은 제외");
+  expect(html).toContain("2·3·4·5·7번");
 });
 
 it("실제 가이드북의 Fragment 내부 본문에도 존댓말을 적용한다", () => {

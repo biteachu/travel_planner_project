@@ -127,10 +127,44 @@ export function directionsLinks(trip: Trip, index: number, lodging = true) {
   const day = trip.days[index];
   const stops = day.activities
     .map((activity, index) => ({ ...activity, number: index + 1 }))
-    .filter(
-      (a) =>
-        (lodging || a.kind !== "숙박") && !["휴식", "이동"].includes(a.kind),
-    )
+    .filter((a) => {
+      if ((!lodging && a.kind === "숙박") || a.kind === "이동") return false;
+      if (a.kind !== "휴식") return true;
+      const normalize = (name: string) => name.trim().toLocaleLowerCase();
+      // A named cafe/park is a visit even when classified as rest. Rest at
+      // an existing lodging is not a separate destination.
+      const place = trip.visuals?.places.find(
+        (p) =>
+          p.activityId === a.id &&
+          p.activityTitle === a.title &&
+          p.city === day.city,
+      );
+      const name = a.placeName?.trim();
+      const atLodging = trip.days.some((d) =>
+        d.activities.some((stay) => {
+          if (stay.kind !== "숙박") return false;
+          if (
+            name &&
+            stay.placeName &&
+            normalize(name) === normalize(stay.placeName)
+          )
+            return true;
+          const stayPlace = trip.visuals?.places.find(
+            (p) =>
+              p.activityId === stay.id &&
+              p.activityTitle === stay.title &&
+              p.city === d.city,
+          );
+          return (
+            !!place &&
+            !!stayPlace &&
+            place.lat === stayPlace.lat &&
+            place.lon === stayPlace.lon
+          );
+        }),
+      );
+      return !atLodging && (!!name || (!!place && !place.reference));
+    })
     .map((a) => {
       const point = trip.visuals?.places.find(
         (p) =>

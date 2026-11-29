@@ -376,12 +376,9 @@ export function Guidebook({
                   {options.details &&
                     (options.lodging || a.kind !== "숙박") && (
                       <>
-                        <p className="activity-summary">
-                          {compactText(a.description)}
-                        </p>
+                        <p className="activity-summary">{a.description}</p>
                         <details className="reading-details">
                           <summary>상세 안내·이동·참고 자료</summary>
-                          <p>{a.description}</p>
                           <p className="reason">{a.reason}</p>
                           {a.transport && <p>이동 · {a.transport}</p>}
                           {a.alternative && <p>다른 선택 · {a.alternative}</p>}
@@ -468,11 +465,11 @@ export function Guidebook({
                     offline={offline}
                     imageData={imageData}
                   />
-                ) : (
+                ) : !trip.isExample ? (
                   <div className="photo-unavailable">
                     이 장소의 사진을 아직 연결하지 못했습니다.
                   </div>
-                )}
+                ) : null}
                 <div className="place-guide-copy">
                   <p className="section-kicker">
                     {day.date} · {day.city}
@@ -492,11 +489,11 @@ export function Guidebook({
                           <summary>역사와 문화적 배경 읽기</summary>
                           <p>{g.background}</p>
                         </details>
-                      ) : (
+                      ) : !trip.isExample ? (
                         <p className="fine-print">
                           역사적 배경을 뒷받침하는 자료는 아직 부족합니다.
                         </p>
-                      )}
+                      ) : null}
                       {g.visitTip && (
                         <p className="visit-tip">
                           <strong>방문 팁</strong> {g.visitTip}

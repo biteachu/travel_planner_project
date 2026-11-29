@@ -28,10 +28,18 @@ test.beforeEach(async ({ page }) => {
 
 test("필수 입력 검사와 단계 이동, 항목 아래 한국어 오류", async ({ page }) => {
   await page.getByRole("button", { name: "내 여행책 만들기" }).click();
+  await expect(
+    page.getByText("입력하면 이 브라우저에 자동으로 보관됩니다."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("입력 내용을 이 브라우저에 자동 보관했습니다."),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "다음 단계" }).click();
   await expect(page.locator(".form-step")).toHaveText("1 / 3");
   await expect(page.locator("#error-country")).toContainText("나라");
-  await expect(page.locator("#error-startDate")).toContainText("시작일");
+  await expect(page.locator("#error-startDate")).toHaveText(
+    "여행 시작일을 선택해 주세요.",
+  );
   await expect(page.locator("#brief-country")).toBeFocused();
   await page.getByRole("button", { name: "3 예산과 확정 일정" }).click();
   await expect(page.locator(".form-step")).toHaveText("1 / 3");
@@ -50,6 +58,37 @@ test("필수 입력 검사와 단계 이동, 항목 아래 한국어 오류", as
   await page.getByRole("button", { name: "여행 골격 제안받기" }).click();
   await expect(page.locator("#error-budget")).toBeVisible();
   await expect(page.locator("#brief-budget")).toBeFocused();
+});
+
+test("상세 문단 중복 없이 공개 장소 해설과 카페 길찾기를 제공한다", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: /AI 실제 생성 예시/ }).click();
+  const card = page
+    .locator(".book-day")
+    .first()
+    .locator(".book-activity")
+    .nth(1);
+  const intro = await card.locator(".activity-summary").innerText();
+  await card.locator(".reading-details > summary").click();
+  await expect(card.locator(".reading-details")).not.toContainText(intro);
+  const links = page
+    .locator(".book-day")
+    .nth(1)
+    .getByRole("link", { name: /Google Maps 길찾기/ });
+  await expect(links.first()).toContainText("2·3·4·5·7번");
+  await expect(links.last()).toContainText("7·8번");
+  await page.getByRole("tab", { name: "장소 해설", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "도린도 우에노점", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "가미나리몬", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".photo-unavailable")).toHaveCount(0);
+  await expect(
+    page.getByText("역사적 배경을 뒷받침하는 자료는 아직 부족합니다."),
+  ).toHaveCount(0);
 });
 
 test("공개 API 설정과 로그아웃 상태는 사용 가능한 기능만 보여준다", async ({
@@ -104,11 +143,11 @@ test("공개 예시 본문·제목·비용과 길찾기 범위를 실제로 읽�
     "내립니다.",
   );
   await expect(
-    secondDay.getByText(/이동·휴식 일정은 길찾기 경유지에서 제외/),
+    secondDay.getByText(/별도 방문지가 없는 휴식·숙소 내 휴식은 제외/),
   ).toBeVisible();
   await expect(
-    secondDay.getByRole("link", { name: /Google Maps 길찾기/ }),
-  ).toContainText("2·3·4·7·8번");
+    secondDay.getByRole("link", { name: /Google Maps 길찾기/ }).first(),
+  ).toContainText("2·3·4·5·7번");
 });
 
 test("읽기 위계, 일정 수와 핀 수, 즉시 지도 및 가계부 접기", async ({
