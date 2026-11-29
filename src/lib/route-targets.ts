@@ -1,0 +1,44 @@
+import type { Trip } from "./trip";
+import { dayPlaces } from "./guide-visuals";
+import { routeSearchTerm } from "./route-location";
+
+/** Keep display numbering, but resolve missing stops independently of kind. */
+export function routeTargets(trip: Trip, index: number) {
+  const day = trip.days[index];
+  const linked = new Set(dayPlaces(trip, index).map((p) => p.activityId));
+  return day.activities
+    .filter((a) => !linked.has(a.id))
+    .map((activity) => {
+      const guide = trip.placeGuides?.find(
+        (g) =>
+          g.activityId === activity.id && g.activityTitle === activity.title,
+      );
+      const canonical = activity.placeName || guide?.name;
+      // Legacy books store names inside prose. For a transfer, use its final
+      // explicitly named station, never a guessed hotel/restaurant address.
+      const stations = [
+        ...activity.transport.matchAll(
+          /([가-힣A-Za-z0-9]+역)(?=\s|에서|으로|까지|을|의|[→.,]|$)/g,
+        ),
+      ].filter((match) => !["지역", "구역", "권역"].includes(match[1]));
+      const transferStop =
+        activity.kind === "이동" ? stations.at(-1)?.[1] : undefined;
+      return {
+        activity,
+        query: (
+          canonical ||
+          transferStop ||
+          routeSearchTerm(activity.title)
+        ).slice(0, 250),
+        reference: !canonical,
+        city: activity.placeCity || guide?.placeCity || day.city,
+        aliases: [
+          ...new Set([
+            ...(activity.searchNames || []),
+            ...(guide?.searchNames || []),
+            ...(!canonical && stations.length ? [stations.at(-1)![1]] : []),
+          ]),
+        ].slice(0, 3),
+      };
+    });
+}

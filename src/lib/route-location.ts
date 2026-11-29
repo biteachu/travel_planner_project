@@ -12,8 +12,12 @@ export function routeSearchTerm(title: string) {
     /([가-힣A-Za-z0-9]+역)(?=\s|에서|으로|까지|을|의|$)/,
   );
   if (station) return station[1];
+  const airport = title.match(
+    /([가-힣A-Za-z]+(?:\s*국제)?공항)(?=\s|에서|으로|까지|을|의|$)/,
+  );
+  if (airport) return airport[1];
   return title
-    .split(/\s+(?:주변|고가|골목|체크인|에서|방문|관람|산책)/)[0]
+    .split(/에서|\s+(?:주변|고가|골목|체크인|방문|관람|산책)/)[0]
     .trim()
     .slice(0, 80);
 }
@@ -42,15 +46,21 @@ export function routeCandidate(
   candidates: PlaceCandidate[],
   centers: PlaceCandidate[],
 ) {
-  const term = placeName(routeSearchTerm(title));
+  const normalize = (name: string) =>
+    placeName(name).replace(/국제(?=공항(?:역)?$)/, "");
+  const term = normalize(routeSearchTerm(title));
   if (term.length < 3 || !centers.length) return undefined;
   // A city-wide or homonymous result must not silently become the activity location.
   return candidates
     .filter(
       (p) =>
-        (placeName(p.title) === term ||
-          placeName(p.title.split(",")[0]) === term) &&
-        centers.some((c) => distanceKm(p, c) < 25),
+        (normalize(p.title) === term ||
+          normalize(p.title.split(",")[0]) === term) &&
+        centers.some(
+          (c) =>
+            distanceKm(p, c) <
+            (/공항(?:역)?$|airport(?:station)?$/i.test(term) ? 100 : 25),
+        ),
     )
     .sort(
       (a, b) =>

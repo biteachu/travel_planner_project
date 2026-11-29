@@ -10,6 +10,21 @@ const p = (title: string, lat: number, lon: number) => ({
   lon,
   sourceUrl: "https://ko.wikipedia.org/wiki/Test",
 });
+it("extracts prose venue names and permits named out-of-town airports, not distant ordinary stops", () => {
+  expect(routeSearchTerm("후나오카 온천에서 겨울 목욕")).toBe("후나오카 온천");
+  const center = p("오사카시", 34.69, 135.5);
+  const airport = p("간사이 국제공항", 34.43, 135.23);
+  expect(routeCandidate("간사이공항 입국", [airport], [center])).toEqual(
+    airport,
+  );
+  expect(
+    routeCandidate(
+      "간사이공항역",
+      [p("간사이 공항역", 34.43, 135.23)],
+      [center],
+    ),
+  ).toBeDefined();
+});
 it("extracts station names from narrative activities", () => {
   expect(routeSearchTerm("후쿠시마역 주변 숙소 체크인·휴식")).toBe(
     "후쿠시마역",

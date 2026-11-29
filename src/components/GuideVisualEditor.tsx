@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Trip } from "../lib/trip";
 import { type Visuals, type PlaceCandidate } from "../lib/guide-visuals";
+import { routeTargets } from "../lib/route-targets";
 const normalized = (value: string) =>
   value.replace(/시$/, "").replace(/[\s·()]/g, "");
 async function lookup(
@@ -125,15 +126,24 @@ export function GuideVisualEditor({
     setMessage("이름이 일치하는 공개 문서의 위치를 찾고 있습니다…");
     let count = 0;
     try {
-      for (const activity of day.activities
-        .filter((a) => !["이동", "휴식"].includes(a.kind))
-        .slice(0, 10)) {
-        const found = await lookup(`${day.city} ${activity.title}`, day.city);
-        const match = found.find(
-          (p) =>
-            normalized(p.title).length >= 3 &&
-            normalized(activity.title).includes(normalized(p.title)),
-        );
+      for (const { activity, query, city, aliases, reference } of routeTargets(
+        trip,
+        selectedDay,
+      )) {
+        const response = await fetch("/api/place-media", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query,
+            city,
+            aliases,
+            route: true,
+            photos: false,
+          }),
+        });
+        if (!response.ok) continue;
+        const match = (await response.json()).candidates?.[0] as
+          PlaceCandidate | undefined;
         if (!match) continue;
         count++;
         onChange((previous) => ({
@@ -148,6 +158,7 @@ export function GuideVisualEditor({
               lat: match.lat,
               lon: match.lon,
               sourceUrl: match.sourceUrl,
+              reference,
             },
           ],
         }));

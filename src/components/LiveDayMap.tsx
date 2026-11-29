@@ -8,6 +8,7 @@ import {
   type PlaceCandidate,
 } from "../lib/guide-visuals";
 import type { Trip } from "../lib/trip";
+import { routeTargets } from "../lib/route-targets";
 const RouteMap = dynamic(() => import("./RouteMap"), {
   ssr: false,
   loading: () => <p>지도를 불러오는 중입니다…</p>,
@@ -35,9 +36,7 @@ export function LiveDayMap({
   const distinctLocations = new Set(points.map((p) => `${p.lat},${p.lon}`))
     .size;
   const unresolved = trip.days[activeDay].activities.filter(
-    (a) =>
-      !["휴식", "이동"].includes(a.kind) &&
-      !points.some((p) => p.activityId === a.id),
+    (a) => !points.some((p) => p.activityId === a.id),
   );
   async function showMap(dayIndex = activeDay, changingDay = false) {
     if (open && !changingDay) {
@@ -48,38 +47,38 @@ export function LiveDayMap({
     setActiveDay(dayIndex);
     setSelected("");
     setMessage("");
-    if (dayPlaces(trip, dayIndex).length) return;
+    const targets = routeTargets(trip, dayIndex);
+    if (!targets.length) return;
     setBusy(true);
     const day = trip.days[dayIndex];
     const found: GuidePlace[] = [];
     let failed = false;
     try {
-      for (const activity of day.activities
-        .filter((a) => !["휴식", "이동"].includes(a.kind))
-        .slice(0, 10)) {
+      for (const { activity, query, city, aliases, reference } of targets) {
         const response = await fetch("/api/place-media", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            query: activity.title.slice(0, 250),
-            city: day.city,
+            query,
+            city,
+            aliases,
             photos: false,
             route: true,
           }),
-        });
-        if (!response.ok) {
+        }).catch(() => null);
+        if (!response?.ok) {
           failed = true;
           continue;
         }
-        const data = await response.json();
-        const match = (data.candidates as PlaceCandidate[])[0];
+        const data = await response.json().catch(() => null);
+        const match = (data?.candidates as PlaceCandidate[] | undefined)?.[0];
         if (!match) continue;
         const parsed = placeSchema.safeParse({
           ...match,
           activityId: activity.id,
           activityTitle: activity.title,
           city: day.city,
-          reference: match.title !== activity.title,
+          reference,
         });
         if (parsed.success) found.push(parsed.data);
       }
@@ -153,6 +152,14 @@ export function LiveDayMap({
             </button>
           </div>
           {message && <p role="status">{message}</p>}
+          {!busy && unresolved.length > 0 && (
+            <button
+              className="secondary"
+              onClick={() => showMap(activeDay, true)}
+            >
+              누락된 {unresolved.length}개 장소 다시 찾기
+            </button>
+          )}
           {points.length > 0 && distinctLocations < 2 && (
             <p className="route-note">
               {points.length > 1
