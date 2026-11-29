@@ -49,4 +49,3 @@ srt='\n\n'.join(f"{i+1}\n{stamp(r['startFrame'])} --> {stamp(r['startFrame']+r['
 samples=array.array('h',pcm)
 print(json.dumps({'seconds':totalFrames/30,'frames':totalFrames,'peak':max(abs(x) for x in samples),'clipped':sum(abs(x)>=32767 for x in samples)}),flush=True)
 temp.unlink(missing_ok=True)
-
