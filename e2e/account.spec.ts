@@ -147,7 +147,7 @@ test("계정 저장 중 추가 편집은 현재 화면에 남고 저장 시점�
     .getByRole("button")
     .filter({ has: page.getByText(examples[0].title, { exact: true }) })
     .click();
-  await page.getByRole("button", { name: "계정 저장", exact: true }).click();
+  await page.getByRole("button", { name: "계정에 저장", exact: true }).click();
   await requested;
   await page.getByRole("button", { name: "일정 다듬기", exact: true }).click();
   await page
@@ -202,7 +202,7 @@ test("계정 삭제 중 같은 여행을 수정해 보관하면 새 로컬 수�
   await page
     .getByLabel("활동 1 이름", { exact: true })
     .fill("삭제 요청 뒤의 편집");
-  await page.getByRole("button", { name: "보관", exact: true }).click();
+  await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   release();
   await expect(
     page.getByRole("status").filter({ hasText: "브라우저 수정본은 유지" }),

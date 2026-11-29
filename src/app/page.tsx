@@ -1387,33 +1387,55 @@ export default function Home() {
                 처음으로
               </button>
               <div className="toolbar-actions">
-                <button onClick={() => save()}>
-                  <Save size={16} />
-                  보관
-                </button>
-                <button disabled={accountBusy} onClick={() => account("save")}>
-                  계정 저장
-                </button>
-                <button
-                  onClick={() =>
-                    downloadFile(
-                      JSON.stringify(trip, null, 2),
-                      "travel-backup.json",
-                      "application/json",
-                    )
-                  }
+                <div
+                  className="toolbar-action-group"
+                  role="group"
+                  aria-label="여행책 저장"
                 >
-                  JSON
-                </button>
-                <button
-                  className="primary small"
-                  onClick={() => {
-                    setExportOpen(true);
-                  }}
+                  <button onClick={() => save()}>
+                    <Save size={16} />이 브라우저에 보관
+                  </button>
+                  <button
+                    disabled={accountBusy}
+                    onClick={() => account("save")}
+                  >
+                    계정에 저장
+                  </button>
+                  <p>
+                    현재 브라우저에 보관하거나, 로그인 후 다른 기기에서도
+                    이어보세요.
+                  </p>
+                </div>
+                <div
+                  className="toolbar-action-group"
+                  role="group"
+                  aria-label="여행책 다운로드"
                 >
-                  <Download size={16} />
-                  HTML 다운로드
-                </button>
+                  <button
+                    onClick={() =>
+                      downloadFile(
+                        JSON.stringify(trip, null, 2),
+                        "travel-backup.json",
+                        "application/json",
+                      )
+                    }
+                  >
+                    수정용 백업
+                  </button>
+                  <button
+                    className="primary small"
+                    onClick={() => {
+                      setExportOpen(true);
+                    }}
+                  >
+                    <Download size={16} />
+                    가이드북 내려받기
+                  </button>
+                  <p>
+                    백업은 다시 수정할 때, 가이드북은 여행 중 읽을 때
+                    사용하세요.
+                  </p>
+                </div>
               </div>
             </div>
             <div className="work-tabs">
@@ -1843,7 +1865,7 @@ export default function Home() {
                 onClick={() => importRef.current?.click()}
               >
                 <Upload size={17} />
-                JSON 가져오기
+                수정용 백업 불러오기
               </button>
             </div>
             <input

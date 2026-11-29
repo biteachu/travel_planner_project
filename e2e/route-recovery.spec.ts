@@ -112,7 +112,7 @@ test("부분 연결 여행책의 누락된 이동·휴식 핀을 복구하고 �
     page.getByRole("button", { name: "누락된 1개 장소 다시 찾기" }),
   ).toBeVisible();
   expect(requests).toContain("기존 장소");
-  await page.getByRole("button", { name: "보관", exact: true }).click();
+  await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   const stored = await page.evaluate(
     () => JSON.parse(localStorage.getItem("travel-books-v1")!)[0],
   );

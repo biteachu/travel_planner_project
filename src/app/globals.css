@@ -544,10 +544,34 @@ label small {
   margin-bottom: 20px;
 }
 .toolbar-actions {
-  display: flex;
-  gap: 15px;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  font-size: 13px;
+  max-width: 840px;
+  min-width: 0;
+}
+.toolbar-action-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.toolbar-action-group button {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  justify-content: center;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+.toolbar-action-group p {
+  grid-column: 1 / -1;
+  margin: 0;
   font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
 }
 .small {
   padding: 10px 15px;
@@ -1044,8 +1068,9 @@ label small {
     flex-wrap: wrap;
   }
   .toolbar-actions {
-    gap: 12px;
-    flex-wrap: wrap;
+    width: 100%;
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
   .editor {
     grid-template-columns: 1fr;

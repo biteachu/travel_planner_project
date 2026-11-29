@@ -66,7 +66,7 @@ test("생성 완료 후 보관 실패 시 새로고침으로 복구하고 다시
     page.getByRole("heading", { name: trip.title, exact: true }),
   ).toBeVisible();
   await page.evaluate(() => sessionStorage.setItem("allowSave", "yes"));
-  await page.getByRole("button", { name: "보관", exact: true }).click();
+  await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   expect(
     await page.evaluate(() => localStorage.getItem("travel-pending-v1")),
   ).toBeNull();
@@ -83,13 +83,13 @@ test("잘못된 편집 저장을 거절하고 마지막 정상 보관본을 유�
   await page
     .getByRole("button", { name: /한 도시에서, 조금 더 깊이 Hiroshima/ })
     .click();
-  await page.getByRole("button", { name: "보관", exact: true }).click();
+  await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   const saved = await page.evaluate(() =>
     localStorage.getItem("travel-books-v1"),
   );
   await page.getByRole("button", { name: "일정 다듬기", exact: true }).click();
   await page.getByLabel("활동 1 이름", { exact: true }).fill("");
-  await page.getByRole("button", { name: "보관", exact: true }).click();
+  await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "이전 보관본은 유지됩니다" }),
   ).toBeVisible();
@@ -184,7 +184,7 @@ test("복구본 저장 공간이 없어도 원본 다운로드와 덮어쓰기 �
   await page
     .getByRole("button", { name: /한 도시에서, 조금 더 깊이 Hiroshima/ })
     .click();
-  await page.getByRole("button", { name: "보관", exact: true }).click();
+  await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "기존 원본 보호" }),
   ).toBeVisible();
@@ -701,13 +701,13 @@ test("키 없이 예시를 편집·보관·다운로드하고 오프라인 열�
   await page
     .getByRole("textbox", { name: "활동 1 이름", exact: true })
     .fill("나만의 산책");
-  await page.getByRole("button", { name: "보관", exact: true }).click();
+  await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   await page.getByRole("button", { name: "가이드북", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "나만의 산책", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "HTML 다운로드", exact: true })
+    .getByRole("button", { name: "가이드북 내려받기", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "선택한 내용 다운로드" }),
