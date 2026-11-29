@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { visualsSchema } from "./guide-visuals";
+import { ledgerSchema } from "./ledger";
 
 const text = z.string().max(5000);
 const optionalTime = z
@@ -290,6 +291,7 @@ export const placeGuideSchema = z.object({
   sourceIds: z.array(z.string().max(200)).min(1).max(10),
 });
 export const tripSchema = z.object({
+  ledger: ledgerSchema.optional(),
   placeGuides: z.array(placeGuideSchema).max(90).optional(),
   visuals: visualsSchema.optional(),
   id: z.string().min(1).max(100),

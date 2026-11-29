@@ -43,6 +43,11 @@ export async function runAgent(
     data: unknown,
     schema: z.ZodType<T>,
   ): Promise<T> {
+    if (data && typeof data === "object" && "trip" in data) {
+      const { ledger: _ledger, ...planningTrip } = (data as { trip: Trip })
+        .trip;
+      data = { ...data, trip: planningTrip };
+    }
     return ai.generate(
       common +
         "\nFor each named activity and placeGuide, provide searchNames with the canonical English and local-language names (not translations of the activity sentence), and placeCity containing only the actual visit city, not an overnight/transit list. Leave these empty when uncertain. Preserve Korean display names.\n" +

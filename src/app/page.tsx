@@ -30,6 +30,8 @@ import { PlacePhotoEnrichment } from "../components/PlacePhotoEnrichment";
 import { enrichGuidebook } from "../lib/guide-enrichment";
 import { GuideVisualEditor } from "../components/GuideVisualEditor";
 import { LiveDayMap } from "../components/LiveDayMap";
+import { TravelLedger } from "../components/TravelLedger";
+import { AmountInput } from "../components/AmountInput";
 import { examples } from "../lib/examples";
 import {
   briefSchema,
@@ -112,7 +114,7 @@ export default function Home() {
   const [recoveryBackup, setRecoveryBackup] = useState<string | null>(null);
   const recoveryBlocked = useRef(false);
   const [step, setStep] = useState(0);
-  const [tab, setTab] = useState<"guide" | "edit">("guide");
+  const [tab, setTab] = useState<"guide" | "edit" | "ledger">("guide");
   const [day, setDay] = useState(0);
   const [key, setKey] = useState("");
   const [keyOpen, setKeyOpen] = useState(false);
@@ -295,6 +297,13 @@ export default function Home() {
     if (
       next &&
       next.id === tripRef.current?.id &&
+      !next.ledger &&
+      tripRef.current.ledger
+    )
+      next = { ...next, ledger: tripRef.current.ledger };
+    if (
+      next &&
+      next.id === tripRef.current?.id &&
       !next.visuals &&
       tripRef.current.visuals
     ) {
@@ -326,6 +335,14 @@ export default function Home() {
     payload: unknown,
     forceClaude = false,
   ) {
+    // Actual spending and companion names are not needed to plan an itinerary.
+    if (payload && typeof payload === "object" && "trip" in payload) {
+      const supplied = (payload as { trip?: Trip }).trip;
+      if (supplied) {
+        const { ledger: _ledger, ...planningTrip } = supplied;
+        payload = { ...payload, trip: planningTrip };
+      }
+    }
     assertNoBookingReferences(payload);
     const useChatGPT = chatGPT.connected && !forceClaude;
     if (useChatGPT && !chatGPT.model) {
@@ -759,8 +776,7 @@ export default function Home() {
     <div className="form-grid" key="budget">
       <label>
         일행 전체 예산
-        <input
-          type="number"
+        <AmountInput
           min="1"
           value={brief.budget}
           onChange={(e) => field("budget", Number(e.target.value))}
@@ -1414,9 +1430,34 @@ export default function Home() {
               >
                 일정 다듬기
               </button>
+              <button
+                className={tab === "ledger" ? "active" : ""}
+                onClick={() => setTab("ledger")}
+              >
+                <Wallet size={17} />
+                가계부·정산
+              </button>
               <span>{trip.isExample ? "키 없는 예시 체험" : trip.status}</span>
             </div>
-            {tab === "guide" ? (
+            {tab === "ledger" ? (
+              <TravelLedger
+                key={trip.id}
+                trip={trip}
+                onChange={(ledger) => {
+                  const current = tripRef.current;
+                  if (!current || current.id !== trip.id) return false;
+                  const next = {
+                    ...current,
+                    ledger,
+                    version: current.version + 1,
+                    updatedAt: new Date().toISOString(),
+                  };
+                  if (!save(next)) return false;
+                  setTrip(next);
+                  return true;
+                }}
+              />
+            ) : tab === "guide" ? (
               <>
                 <div className="guide-enrich-banner">
                   <div>

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { AmountInput, groupedNumber } from "./AmountInput";
 import {
   conversionSchema,
   convertedAmount,
@@ -33,9 +34,8 @@ export function CostEditor({
     <>
       <label>
         일행 전체 비용 · {currency}
-        <input
+        <AmountInput
           aria-label={`활동 ${index + 1} 비용`}
-          type="number"
           min="0"
           max="1000000000"
           step="any"
@@ -56,8 +56,8 @@ export function CostEditor({
       {saved && (
         <p className="quiet-note">
           환산 기록: {money(saved.originalAmount, saved.originalCurrency)} ×{" "}
-          {saved.rate} {currency} / 기준일 {saved.asOf} / 출처 {saved.source}{" "}
-          (사용자 입력)
+          {groupedNumber(saved.rate)} {currency} / 기준일 {saved.asOf} / 출처{" "}
+          {saved.source} (사용자 입력)
         </p>
       )}
       <details className="cost-conversion">
@@ -70,8 +70,7 @@ export function CostEditor({
           <div className="form-grid">
             <label>
               원래 금액
-              <input
-                type="number"
+              <AmountInput
                 min="0"
                 step="any"
                 value={amount}
@@ -94,8 +93,7 @@ export function CostEditor({
             </label>
             <label>
               1 {originalCurrency}당 {currency}
-              <input
-                type="number"
+              <AmountInput
                 min="0"
                 step="any"
                 value={rate}

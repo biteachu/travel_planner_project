@@ -515,7 +515,7 @@ test("수동 환율로 비용을 계산하고 직접 수정하면 환산 기록�
   await card.getByLabel("환율 출처", { exact: true }).fill("테스트용 환율");
   await card.getByRole("button", { name: "환산 금액 적용" }).click();
   await expect(page.getByLabel("활동 1 비용", { exact: true })).toHaveValue(
-    "9500",
+    "9,500",
   );
   await page.getByRole("button", { name: "가이드북", exact: true }).click();
   await expect(page.getByText(/환산:.*테스트용 환율/)).toBeVisible();

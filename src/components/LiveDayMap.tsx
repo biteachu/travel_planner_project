@@ -32,6 +32,8 @@ export function LiveDayMap({
   const [provider, setProvider] = useState("route");
   const [selected, setSelected] = useState("");
   const points = useMemo(() => dayPlaces(trip, activeDay), [trip, activeDay]);
+  const distinctLocations = new Set(points.map((p) => `${p.lat},${p.lon}`))
+    .size;
   const unresolved = trip.days[activeDay].activities.filter(
     (a) =>
       !["휴식", "이동"].includes(a.kind) &&
@@ -151,6 +153,14 @@ export function LiveDayMap({
             </button>
           </div>
           {message && <p role="status">{message}</p>}
+          {points.length > 0 && distinctLocations < 2 && (
+            <p className="route-note">
+              {points.length > 1
+                ? "여러 일정이 같은 위치에 연결되어 번호를 한 핀에 묶었습니다."
+                : "현재 위치가 연결된 장소가 한 곳입니다."}{" "}
+              서로 다른 위치가 두 곳 이상 있어야 점선 동선이 보입니다.
+            </p>
+          )}
           <div className="journey-route-body">
             <div className="journey-map-column">
               {points.length > 0 ? (

@@ -104,6 +104,28 @@ export function ExportDialog({
             파일에 담을 내용을 선택하고 아래 미리보기를 확인해 주세요. 선택
             사항은 원본 여행책에 영향을 주지 않습니다.
           </Dialog.Description>
+          <details className="mobile-export-help">
+            <summary>스마트폰에 넣어 읽는 방법</summary>
+            <ol>
+              <li>사진도 보려면 ‘오프라인 사진 포함 준비’를 먼저 누르세요.</li>
+              <li>
+                다운로드한 travel-guidebook.html을 스마트폰의 파일·다운로드
+                폴더에 저장하세요.
+              </li>
+              <li>
+                HTML을 열 수 있는 브라우저 또는 파일 뷰어에서 여세요. 일부 파일
+                미리보기 앱은 접기·목차 동작을 제한할 수 있습니다.
+              </li>
+              <li>
+                출발 전에 비행기 모드로 본문과 사진이 보이는지 확인하세요.
+                실시간 지도와 외부 링크는 인터넷이 필요합니다.
+              </li>
+            </ol>
+            <p>
+              가계부의 동행인 이름·실제 지출 내역은 이 공유용 HTML에 포함하지
+              않습니다.
+            </p>
+          </details>
           <fieldset className="export-options">
             <legend>포함할 내용</legend>
             {fields.map(([name, label]) => (

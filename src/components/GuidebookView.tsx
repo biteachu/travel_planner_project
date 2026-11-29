@@ -3,6 +3,7 @@ import { useState, type ComponentProps } from "react";
 import { Guidebook } from "./Guidebook";
 const sections = [
   ["itinerary", "여행 일정"],
+  ["map", "지도·동선"],
   ["places", "장소 해설"],
   ["dining", "맛집·술집"],
   ["practical", "여행 준비"],
@@ -54,7 +55,24 @@ export function GuidebookView(props: ComponentProps<typeof Guidebook>) {
         aria-labelledby={`reader-tab-${sections[selected][0]}`}
         tabIndex={0}
       >
-        <Guidebook {...props} section={sections[selected][0]} />
+        {sections[selected][0] === "map" ? (
+          <section className="reader-map-overview">
+            <h2>날짜별 지도·동선</h2>
+            <p>
+              아래 버튼을 열고 날짜를 선택하세요. 번호 핀은 시간표의 활동
+              번호입니다.
+            </p>
+            {props.renderMap?.(0)}
+          </section>
+        ) : (
+          <Guidebook
+            {...props}
+            section={
+              sections[selected][0] as
+                "itinerary" | "places" | "dining" | "practical"
+            }
+          />
+        )}
       </div>
     </div>
   );
