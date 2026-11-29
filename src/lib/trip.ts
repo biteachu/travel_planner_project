@@ -25,7 +25,7 @@ export const fixedEventSchema = z.object({
 export type FixedEvent = z.infer<typeof fixedEventSchema>;
 export const briefSchema = z
   .object({
-    country: z.string().min(1).max(100),
+    country: z.string().trim().min(1).max(100),
     cities: text,
     startDate: date,
     endDate: date,
@@ -45,11 +45,14 @@ export const briefSchema = z
     reservations: text,
     fixedEvents: z.array(fixedEventSchema).max(50).optional(),
   })
-  .refine((b) => b.endDate >= b.startDate, "종료일은 시작일 이후여야 합니다")
-  .refine(
-    (b) => dayCount(b.startDate, b.endDate) <= 31,
-    "한 번에 최대 31일까지 계획할 수 있습니다",
-  )
+  .refine((b) => b.endDate >= b.startDate, {
+    message: "종료일은 시작일 이후여야 합니다",
+    path: ["endDate"],
+  })
+  .refine((b) => dayCount(b.startDate, b.endDate) <= 31, {
+    message: "한 번에 최대 31일까지 계획할 수 있습니다",
+    path: ["endDate"],
+  })
   .superRefine((brief, ctx) => {
     if (
       brief.startDate === brief.endDate &&
@@ -60,6 +63,7 @@ export const briefSchema = z
       ctx.addIssue({
         code: "custom",
         message: "당일 여행의 활동 종료 시간은 시작 시간보다 늦어야 합니다.",
+        path: ["lastDayEnd"],
       });
     const ids = new Set<string>();
     for (const event of brief.fixedEvents || []) {

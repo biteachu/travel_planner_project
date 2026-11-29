@@ -14,15 +14,15 @@ export function DayRoute({
 }) {
   const day = trip.days[index];
   const points = dayPlaces(trip, index, lodging);
+  const names = day.activities.filter((a) => lodging || a.kind !== "숙박");
   const links = directionsLinks(trip, index, lodging);
-  const names = day.activities.filter(
-    (a) => (lodging || a.kind !== "숙박") && !["이동", "휴식"].includes(a.kind),
-  );
   return (
     <div className="day-route">
       <div className="route-heading">
         <h3>오늘의 동선</h3>
-        <span>{names.length}곳 · 일정 순서</span>
+        <span>
+          일정 {names.length}개 · 지도 연결 {points.length}개
+        </span>
       </div>
       <ol className="route-stops">
         {names.map((a) => (
@@ -35,14 +35,16 @@ export function DayRoute({
         ))}
       </ol>
       {interactive ?? (points.length > 1 && <RouteSketch points={points} />)}
-      {points.some((p) => p.candidate) && (
-        <p className="route-note">
-          추천 후보가 포함된 동선입니다. 숙소·식당 예약은 확정되지 않았으며,
-          선택한 장소가 달라지면 동선도 변경됩니다.
+      <details className="route-note">
+        <summary>동선 안내·좌표 출처</summary>
+        <p>
+          번호는 시간표 순서입니다. 선은 실제 도로가 아니며, 추천 후보는 예약
+          확정이 아닙니다. 길찾기에서 장소와 이동 수단을 확인해 주세요.
         </p>
-      )}
-      {points.some((p) => p.locationNote) && (
-        <ul className="route-note">
+        {points.some((p) => p.reference) && (
+          <p>주변 탐색 기준점은 확정 주소가 아닙니다.</p>
+        )}
+        <ul>
           {points
             .filter((p) => p.locationNote)
             .map((p) => (
@@ -51,12 +53,21 @@ export function DayRoute({
               </li>
             ))}
         </ul>
-      )}
+        <ul>
+          {points.map((p) => (
+            <li key={p.activityId}>
+              <a href={p.sourceUrl} target="_blank" rel="noreferrer">
+                {p.number}번 좌표 자료
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
       {points.some(
         (p) => new URL(p.sourceUrl).hostname === "www.openstreetmap.org",
       ) && (
-        <p className="route-note">
-          장소 좌표: ©{" "}
+        <small className="route-note">
+          좌표 ©{" "}
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
@@ -64,13 +75,7 @@ export function DayRoute({
           >
             OpenStreetMap contributors · ODbL
           </a>
-        </p>
-      )}
-      {points.some((p) => p.reference) && (
-        <p className="route-note">
-          주변 탐색 기준점이 포함되어 있습니다. 연결된 역 등의 위치이며
-          숙소·식당의 확정 주소가 아닙니다.
-        </p>
+        </small>
       )}
       <div className="route-links">
         {links.map((link) => (
@@ -79,10 +84,6 @@ export function DayRoute({
           </a>
         ))}
       </div>
-      <p className="route-note">
-        Google Maps에서 장소·이동 수단을 확인해 주세요. 이름으로 찾은 장소는
-        다른 곳일 수 있습니다. 지도 연결은 인터넷이 필요합니다.
-      </p>
     </div>
   );
 }

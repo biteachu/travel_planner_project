@@ -62,10 +62,10 @@ export function GuidebookView(props: ComponentProps<typeof Guidebook>) {
           <section className="reader-map-overview">
             <h2>날짜별 지도·동선</h2>
             <p>
-              아래 버튼을 열고 날짜를 선택하세요. 번호 핀은 시간표의 활동
+              날짜를 선택해 동선을 확인하세요. 번호 핀은 시간표의 활동
               번호입니다.
             </p>
-            {props.renderMap?.(0)}
+            {props.renderMap?.(0, true)}
           </section>
         ) : (
           <Guidebook

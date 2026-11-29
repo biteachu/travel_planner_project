@@ -94,9 +94,7 @@ test("부분 연결 여행책의 누락된 이동·휴식 핀을 복구하고 �
     .click();
   await page.getByRole("button", { name: "가이드북", exact: true }).click();
   await page.getByRole("tab", { name: "지도·동선" }).click();
-  await page
-    .getByRole("button", { name: "지도에서 동선 보기", exact: true })
-    .click();
+
   await expect(page.locator(".journey-pin")).toHaveCount(3);
   expect(requests).toEqual([
     "간사이공항역",
@@ -113,7 +111,9 @@ test("부분 연결 여행책의 누락된 이동·휴식 핀을 복구하고 �
   ).toBeVisible();
   expect(requests).toContain("기존 장소");
   await page.getByText("보관·다운로드", { exact: true }).click();
-  await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
+  await page
+    .getByRole("button", { name: "이 브라우저에 보관", exact: true })
+    .click();
   const stored = await page.evaluate(
     () => JSON.parse(localStorage.getItem("travel-books-v1")!)[0],
   );

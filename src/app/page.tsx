@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Compass,
-  ArrowUpRight,
+  ArrowRight,
   ArrowLeft,
   Download,
   Plus,
@@ -78,6 +78,8 @@ import {
   type Checkpoint,
 } from "../lib/pipeline";
 
+import { briefErrors, briefStep } from "../lib/brief-validation";
+
 type View = "home" | "create" | "outline" | "work" | "library";
 const blank: Brief = {
   country: "",
@@ -122,6 +124,9 @@ export default function Home() {
   );
   const [recoveryBackup, setRecoveryBackup] = useState<string | null>(null);
   const recoveryBlocked = useRef(false);
+  const [inputErrors, setInputErrors] = useState<Record<string, string>>({});
+  const [signedIn, setSignedIn] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [step, setStep] = useState(0);
   const [tab, setTab] = useState<"guide" | "edit" | "ledger">("guide");
   const [day, setDay] = useState(0);
@@ -148,6 +153,95 @@ export default function Home() {
   const stopped = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void import("../lib/supabase")
+      .then(async ({ getSupabase }) => {
+        const client = getSupabase();
+        if (!client) {
+          if (active) setAuthReady(true);
+          return;
+        }
+        const { data } = client.auth.onAuthStateChange((_event, session) => {
+          if (active) {
+            setSignedIn(!!session?.user);
+            setAuthReady(true);
+          }
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
+        if (!active) {
+          unsubscribe();
+          return;
+        }
+        const { data: sessionData } = await client.auth.getSession();
+        if (active) {
+          setSignedIn(!!sessionData.session?.user);
+          setAuthReady(true);
+        }
+      })
+      .catch(() => {
+        if (active) setAuthReady(true);
+      });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, []);
+  function validateInputs(through: number) {
+    const errors = Object.fromEntries(
+      Object.entries(briefErrors(brief)).filter(
+        ([name]) => briefStep(name) <= through,
+      ),
+    );
+    setInputErrors(errors);
+    const first = Object.keys(errors).sort(
+      (a, b) => briefStep(a) - briefStep(b),
+    )[0];
+    if (!first) return true;
+    setStep(briefStep(first));
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`brief-${first}`);
+      const details = target?.closest("details");
+      if (details) details.open = true;
+      target?.focus();
+    });
+    return false;
+  }
+  function goToStep(next: number) {
+    if (next <= step || validateInputs(next - 1)) {
+      setStep(next);
+      setError("");
+    }
+  }
+  const fieldError = (name: string) =>
+    inputErrors[name] ? (
+      <small className="field-error" id={`error-${name}`} role="alert">
+        {inputErrors[name]}
+      </small>
+    ) : null;
+  const fieldLabels: Record<string, string> = {
+    country: "어느 나라로 떠나시나요?",
+    cities: "가고 싶은 도시",
+    startDate: "여행 시작일",
+    endDate: "여행 종료일",
+    people: "함께 가는 인원",
+    rooms: "숙박 객실 수",
+    budget: "일행 전체 예산",
+    preferences: "나만의 취향",
+    avoid: "피하고 싶은 것",
+    arrival: "현지 도착 시간",
+    departure: "현지 출발 시간",
+    reservations: "추가 예약 메모·꼭 지킬 조건",
+    firstDayStart: "첫날 활동 시작 가능 시간",
+    lastDayEnd: "마지막 날 활동 종료 시간",
+  };
+  const fieldA11y = (name: string) => ({
+    "aria-label": fieldLabels[name],
+    id: `brief-${name}`,
+    "aria-invalid": !!inputErrors[name],
+    "aria-describedby": inputErrors[name] ? `error-${name}` : undefined,
+  });
   useEffect(() => {
     fetch("/api/chatgpt/status")
       .then((r) => r.json())
@@ -259,6 +353,7 @@ export default function Home() {
     return () => clearTimeout(t);
   }, [notice]);
   function startNewTrip() {
+    setInputErrors({});
     setBrief({ ...blank, interests: [] });
     setStep(0);
     setOutline(null);
@@ -416,11 +511,9 @@ export default function Home() {
     }
   }
   async function generateOutline() {
+    if (!validateInputs(2)) return;
     const result = briefSchema.safeParse(brief);
-    if (!result.success) {
-      setError(result.error.issues[0].message);
-      return;
-    }
+    if (!result.success) return;
     setError("");
     setBusy("여행 조건을 읽고 거점을 제안하고 있습니다");
     setEvents(["총괄: 취향·기간·예산 확인"]);
@@ -728,8 +821,14 @@ export default function Home() {
       setAccountBusy(false);
     }
   }
-  const field = (name: keyof Brief, value: unknown) =>
+  const field = (name: keyof Brief, value: unknown) => {
     setBrief((b) => ({ ...b, [name]: value }));
+    setInputErrors((current) => {
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+  };
   const formGroups = [
     <div className="form-grid" key="destination">
       <label>
@@ -737,34 +836,43 @@ export default function Home() {
         <input
           required
           placeholder="예: 일본, 튀르키예"
+          {...fieldA11y("country")}
           value={brief.country}
           onChange={(e) => field("country", e.target.value)}
         />
+        {fieldError("country")}
       </label>
       <label>
         가고 싶은 도시
         <input
-          placeholder="미정이면 비워 두세요. AI가 추천합니다."
+          placeholder="예: 도쿄, 교토"
+          {...fieldA11y("cities")}
           value={brief.cities}
           onChange={(e) => field("cities", e.target.value)}
         />
+        {fieldError("cities")}
+        <small>미정이면 비워 두세요. AI가 추천해 드립니다.</small>
       </label>
       <label>
         여행 시작일
         <input
           type="date"
+          {...fieldA11y("startDate")}
           value={brief.startDate}
           onChange={(e) => field("startDate", e.target.value)}
         />
+        {fieldError("startDate")}
       </label>
       <label>
         여행 종료일
         <input
           type="date"
           min={brief.startDate}
+          {...fieldA11y("endDate")}
           value={brief.endDate}
           onChange={(e) => field("endDate", e.target.value)}
         />
+        {fieldError("endDate")}
       </label>
       <label>
         함께 가는 인원
@@ -772,9 +880,11 @@ export default function Home() {
           type="number"
           min="1"
           max="30"
+          {...fieldA11y("people")}
           value={brief.people}
           onChange={(e) => field("people", Number(e.target.value))}
         />
+        {fieldError("people")}
       </label>
       <label>
         숙박 객실 수
@@ -782,9 +892,11 @@ export default function Home() {
           type="number"
           min="1"
           max="20"
+          {...fieldA11y("rooms")}
           value={brief.rooms}
           onChange={(e) => field("rooms", Number(e.target.value))}
         />
+        {fieldError("rooms")}
       </label>
     </div>,
     <div key="taste">
@@ -813,17 +925,21 @@ export default function Home() {
         나만의 취향
         <textarea
           placeholder="작은 골목, 바다를 보는 카페, 지역 음식… 좋아했던 여행 경험을 알려주세요."
+          {...fieldA11y("preferences")}
           value={brief.preferences}
           onChange={(e) => field("preferences", e.target.value)}
         />
+        {fieldError("preferences")}
       </label>
       <label>
         피하고 싶은 것
         <textarea
           placeholder="많이 걷기, 붐비는 곳, 특정 음식 등"
+          {...fieldA11y("avoid")}
           value={brief.avoid}
           onChange={(e) => field("avoid", e.target.value)}
         />
+        {fieldError("avoid")}
       </label>
       <label>
         여행의 속도
@@ -842,9 +958,11 @@ export default function Home() {
         일행 전체 예산
         <AmountInput
           min="1"
+          {...fieldA11y("budget")}
           value={brief.budget}
           onChange={(e) => field("budget", Number(e.target.value))}
         />
+        {fieldError("budget")}
         <small>항공료 제외 · 숙박과 현지 경비 포함</small>
       </label>
       <label>
@@ -858,66 +976,83 @@ export default function Home() {
           ))}
         </select>
       </label>
-      <label>
-        현지 도착 시간
-        <input
-          placeholder="예: 오후 2시 공항 도착"
-          value={brief.arrival}
-          onChange={(e) => field("arrival", e.target.value)}
-        />
-      </label>
-      <label>
-        현지 출발 시간
-        <input
-          placeholder="예: 오후 5시 출국"
-          value={brief.departure}
-          onChange={(e) => field("departure", e.target.value)}
-        />
-      </label>
       <label className="full">
         추가 예약 메모·꼭 지킬 조건
         <textarea
           placeholder="날짜, 시간, 숙소·방문지 이름만 입력하세요. 예약번호·여권정보는 입력하지 마세요."
+          {...fieldA11y("reservations")}
           value={brief.reservations}
           onChange={(e) => field("reservations", e.target.value)}
         />
+        {fieldError("reservations")}
         <small>
           메모는 AI가 참고하는 설명입니다. 반드시 지켜야 하는 예약은 아래 확정
-          일정에 날짜·시간을 등록해 주세요. 도착·출발 시각은 활동 가능 시간에도
-          반영해 주세요.
+          일정에 날짜·시간을 등록해 주세요.
         </small>
       </label>
       <label>
         첫날 활동 시작 가능 시간
         <input
           type="time"
+          {...fieldA11y("firstDayStart")}
           value={brief.firstDayStart || ""}
           onChange={(e) => field("firstDayStart", e.target.value)}
         />
+        {fieldError("firstDayStart")}
         <small>현지 시간 · 입국 수속과 공항 이동을 마친 뒤 가능한 시간</small>
       </label>
       <label>
         마지막 날 활동 종료 시간
         <input
           type="time"
+          {...fieldA11y("lastDayEnd")}
           value={brief.lastDayEnd || ""}
           onChange={(e) => field("lastDayEnd", e.target.value)}
         />
+        {fieldError("lastDayEnd")}
         <small>
           현지 시간 · 공항 이동과 출국 수속에 필요한 시간을 미리 제외해 주세요.
         </small>
       </label>
       <p className="quiet-note full">
         위 시간은 관광·식사·이동·숙박 등 모든 일정 항목에 적용됩니다. 비워 두면
-        코드로 시간대를 제한하지 않습니다. 항공편의 실제 운항과 공항별 수속
-        시간은 직접 확인해 주세요.
+        활동 시간대를 제한하지 않습니다. 항공편의 실제 운항과 공항별 수속 시간은
+        직접 확인해 주세요.
       </p>
-      <ReservationsEditor
-        brief={brief}
-        onChange={(fixedEvents) =>
-          setBrief((current) => ({ ...current, fixedEvents }))
-        }
-      />
+      <details className="full travel-extra-notes">
+        <summary>항공편 도착·출발 메모 (선택)</summary>
+        <p>
+          위 활동 시간과 별도로 AI에게 전달할 항공편·공항 이동 메모가 있을 때만
+          입력하세요.
+        </p>
+        <label>
+          현지 도착 시간
+          <input
+            placeholder="예: 오후 2시 공항 도착"
+            {...fieldA11y("arrival")}
+            value={brief.arrival}
+            onChange={(e) => field("arrival", e.target.value)}
+          />
+          {fieldError("arrival")}
+        </label>
+        <label>
+          현지 출발 시간
+          <input
+            placeholder="예: 오후 5시 출국"
+            {...fieldA11y("departure")}
+            value={brief.departure}
+            onChange={(e) => field("departure", e.target.value)}
+          />
+          {fieldError("departure")}
+        </label>
+      </details>
+      <div className="full" id="brief-fixedEvents" tabIndex={-1}>
+        <ReservationsEditor
+          brief={brief}
+          onChange={(fixedEvents) => field("fixedEvents", fixedEvents)}
+        />
+        {fieldError("fixedEvents")}
+      </div>
     </div>,
   ];
   return (
@@ -1032,7 +1167,7 @@ export default function Home() {
                         ?.scrollIntoView({ behavior: "smooth" })
                     }
                   >
-                    예시 먼저 둘러보기 <ArrowUpRight size={16} />
+                    예시 먼저 둘러보기 <ArrowRight size={16} />
                   </button>
                   <button
                     className="text-button"
@@ -1193,7 +1328,7 @@ export default function Home() {
                   <strong>도쿄 동쪽을 걷는 3일</strong>
                   <span>우에노 · 아사쿠사 · 야나카</span>
                   <span>번호 핀 22개 · 장소 사진 · 식당과 숙소 후보</span>
-                  <b>키 없이 여행책 펼치기 ↗</b>
+                  <b>키 없이 여행책 펼치기 →</b>
                 </span>
               </button>
               <details className="legacy-examples">
@@ -1231,7 +1366,7 @@ export default function Home() {
                               : "이스탄불 · 카파도키아 · 안탈리아"}
                           </p>
                         </div>
-                        <ArrowUpRight size={23} />
+                        <ArrowRight size={23} />
                       </div>
                     </button>
                   ))}
@@ -1268,7 +1403,7 @@ export default function Home() {
                       <button
                         aria-current={step === i ? "step" : undefined}
                         className={step === i ? "active" : ""}
-                        onClick={() => setStep(i)}
+                        onClick={() => goToStep(i)}
                       >
                         <span>{i + 1}</span>
                         {s}
@@ -1300,6 +1435,7 @@ export default function Home() {
                     localStorage.removeItem(draftKey);
                     setBrief({ ...blank, interests: [] });
                     setStep(0);
+                    setInputErrors({});
                     setOutline(null);
                   } catch {
                     setDraftStatus(
@@ -1321,6 +1457,16 @@ export default function Home() {
                 }
               </h2>
               {formGroups[step]}
+              {Object.keys(inputErrors).length > 0 && (
+                <p className="field-error" role="alert">
+                  표시된 항목을 확인해 주세요.
+                </p>
+              )}
+              {error && (
+                <p className="field-error" role="alert">
+                  {error}
+                </p>
+              )}
               <div className="form-actions">
                 {step > 0 && (
                   <button
@@ -1331,8 +1477,11 @@ export default function Home() {
                   </button>
                 )}
                 {step < 2 ? (
-                  <button className="primary" onClick={() => setStep(step + 1)}>
-                    다음 단계 <ArrowUpRight size={16} />
+                  <button
+                    className="primary"
+                    onClick={() => goToStep(step + 1)}
+                  >
+                    다음 단계 <ArrowRight size={16} />
                   </button>
                 ) : (
                   <button
@@ -1643,10 +1792,11 @@ export default function Home() {
                 <GuidebookView
                   key={`reader-${trip.id}`}
                   trip={trip}
-                  renderMap={(index) => (
+                  renderMap={(index, initiallyOpen) => (
                     <LiveDayMap
                       trip={trip}
                       index={index}
+                      initiallyOpen={initiallyOpen}
                       onPlaces={(places) => {
                         const current = tripRef.current;
                         if (
@@ -2066,20 +2216,22 @@ export default function Home() {
                     >
                       복제
                     </button>
-                    <button
-                      disabled={accountBusy}
-                      aria-label={`${t.title} 계정에서도 삭제`}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            "로그인한 계정의 이 여행과 모든 저장 버전, 이 브라우저의 보관본을 삭제할까요? 되돌릴 수 없습니다.",
+                    {signedIn && (
+                      <button
+                        disabled={accountBusy}
+                        aria-label={`${t.title} 계정에서도 삭제`}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "로그인한 계정의 이 여행과 모든 저장 버전, 이 브라우저의 보관본을 삭제할까요? 되돌릴 수 없습니다.",
+                            )
                           )
-                        )
-                          void account("delete", t);
-                      }}
-                    >
-                      계정에서도 삭제
-                    </button>
+                            void account("delete", t);
+                        }}
+                      >
+                        계정에서도 삭제
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -2090,36 +2242,47 @@ export default function Home() {
                 이메일로 로그인하면 계정에 저장한 여행을 불러올 수 있습니다. API
                 키는 계정에 저장하지 않습니다.
               </p>
-              <label>
-                이메일
-                <input
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </label>
-              <button
-                disabled={accountBusy}
-                className="secondary"
-                onClick={() => account("login")}
-              >
-                로그인 링크 받기
-              </button>
-              <button
-                disabled={accountBusy}
-                className="secondary"
-                onClick={() => account("load")}
-              >
-                계정 여행 불러오기
-              </button>
-              <button
-                disabled={accountBusy}
-                className="secondary"
-                onClick={() => account("logout")}
-              >
-                로그아웃
-              </button>
+              {!authReady && (
+                <p role="status">로그인 상태를 확인하고 있습니다…</p>
+              )}
+              {authReady && !signedIn && (
+                <>
+                  <label>
+                    이메일
+                    <input
+                      type="email"
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    disabled={accountBusy}
+                    className="secondary"
+                    onClick={() => account("login")}
+                  >
+                    로그인 링크 받기
+                  </button>
+                </>
+              )}
+              {authReady && signedIn && (
+                <>
+                  <button
+                    disabled={accountBusy}
+                    className="secondary"
+                    onClick={() => account("load")}
+                  >
+                    계정 여행 불러오기
+                  </button>
+                  <button
+                    disabled={accountBusy}
+                    className="secondary"
+                    onClick={() => account("logout")}
+                  >
+                    로그아웃
+                  </button>
+                </>
+              )}
             </div>
           </section>
         )}
@@ -2151,11 +2314,13 @@ export default function Home() {
                 ? "여행 계획에 사용할 AI를 연결해 주세요. 이 PC에서는 ChatGPT 구독 또는 개인 Claude API 키를 사용할 수 있습니다."
                 : "여행 계획에 사용할 개인 Claude API 키를 연결해 주세요. 예시 여행책은 키 없이 열 수 있습니다."}
             </Dialog.Description>
-            <ChatGPTConnection
-              status={chatGPT}
-              onChange={setChatGPT}
-              disabled={!!busy}
-            />
+            {chatGPT.available && (
+              <ChatGPTConnection
+                status={chatGPT}
+                onChange={setChatGPT}
+                disabled={!!busy}
+              />
+            )}
             {chatGPT.connected && (
               <p className="notice-box">
                 여행 생성은 ChatGPT 구독을 사용합니다. Claude API로 만들려면

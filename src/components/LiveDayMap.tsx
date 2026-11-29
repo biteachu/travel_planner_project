@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   dayPlaces,
@@ -21,12 +21,14 @@ export function LiveDayMap({
   trip,
   index,
   onPlaces,
+  initiallyOpen = false,
 }: {
   trip: Trip;
   index: number;
+  initiallyOpen?: boolean;
   onPlaces: (places: GuidePlace[]) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [activeDay, setActiveDay] = useState(index);
@@ -38,6 +40,15 @@ export function LiveDayMap({
   const unresolved = trip.days[activeDay].activities.filter(
     (a) => !points.some((p) => p.activityId === a.id),
   );
+  const started = useRef(false);
+  useEffect(() => {
+    if (initiallyOpen && !started.current) {
+      started.current = true;
+      void showMap(index, true);
+    }
+    // Opening the map tab resolves missing coordinates once, without another click.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function showMap(dayIndex = activeDay, changingDay = false) {
     if (open && !changingDay) {
       setOpen(false);
@@ -120,7 +131,8 @@ export function LiveDayMap({
               <span className="journey-eyebrow">MY TRAVEL ROUTE</span>
               <h3>{trip.days[activeDay].city}의 하루</h3>
               <p>
-                {trip.days[activeDay].date} · 위치가 연결된 {points.length}곳
+                {trip.days[activeDay].date} · 위치가 연결된 {points.length}개
+                일정
               </p>
             </div>
             <strong>DAY {String(activeDay + 1).padStart(2, "0")}</strong>
@@ -212,7 +224,7 @@ export function LiveDayMap({
                         <strong>{a.title}</strong>
                         <small>
                           {point
-                            ? `${point.title}${point.candidate ? " · 추천 후보" : ""}${point.locationNote ? ` — ${point.locationNote}` : point.reference ? " — 주변 탐색 기준점" : ""}`
+                            ? `${point.candidate ? "추천 후보" : "위치 연결"}${point.reference ? " · 주변 탐색 기준점" : ""}`
                             : "위치 미정"}
                         </small>
                       </span>
@@ -228,15 +240,32 @@ export function LiveDayMap({
               업체·장소를 선택한 뒤 연결해 주세요.
             </p>
           )}
-          <p className="route-note">
-            번호는 시간표 순서이며 점선은 방문 순서입니다. 실제 도로·소요시간이
-            아닙니다. 위치가 연결된 장소만 지도에 포함하며, 미정 장소를 제외한
-            경로는 하루 전체 동선과 다를 수 있습니다.
-          </p>
-          <p className="route-note">
-            지도 지명은 한국어, 영어 순으로 표시하며 번역이 없는 지명은 현지어로
-            표시됩니다. 한국어 Google 지도로도 전환할 수 있습니다.
-          </p>
+          <details className="route-note">
+            <summary>지도 읽는 법·표시 언어</summary>
+            <p>
+              번호는 시간표 순서이며 점선은 방문 순서입니다. 실제
+              도로·소요시간이 아닙니다. 위치가 연결된 장소만 지도에 포함하며,
+              미정 장소를 제외한 경로는 하루 전체 동선과 다를 수 있습니다.
+            </p>
+            <p className="route-note">
+              지도 지명은 한국어, 영어 순으로 표시하며 번역이 없는 지명은
+              현지어로 표시됩니다. 한국어 Google 지도로도 전환할 수 있습니다.
+            </p>
+          </details>
+          <details className="route-note">
+            <summary>장소별 좌표 근거</summary>
+            <ul>
+              {points.map((point) => (
+                <li key={point.activityId}>
+                  <a href={point.sourceUrl} target="_blank" rel="noreferrer">
+                    {point.number}번 · {point.title}
+                  </a>
+                  {point.locationNote &&
+                    ` — ${point.locationNote.replace(/\s*·?\s*© OpenStreetMap contributors\s*\(ODbL\)/g, "")}`}
+                </li>
+              ))}
+            </ul>
+          </details>
           {points.some(
             (p) => new URL(p.sourceUrl).hostname === "www.openstreetmap.org",
           ) && (

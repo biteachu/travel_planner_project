@@ -38,12 +38,10 @@ test("public example opens without generation, shows content and keeps editing t
     expect(sizes.width).toBeGreaterThanOrEqual(sizes.content);
   }
   await page.getByRole("tab", { name: "지도·동선", exact: true }).click();
-  await page
-    .getByRole("button", { name: "지도에서 동선 보기", exact: true })
-    .click();
-  await expect(page.locator(".journey-route-header")).toContainText("6곳");
+
+  await expect(page.locator(".journey-route-header")).toContainText("6개 일정");
   await page.locator(".journey-days button").nth(2).click();
-  await expect(page.locator(".journey-route-header")).toContainText("8곳");
+  await expect(page.locator(".journey-route-header")).toContainText("8개 일정");
   expect(generation).toBe(0);
   expect(lookup).toBe(0);
   await page.getByRole("tab", { name: "맛집·술집", exact: true }).click();

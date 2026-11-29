@@ -108,7 +108,19 @@ export function dayPlaces(
         p.activityTitle === a.title &&
         p.city === day.city,
     );
-    return place ? [{ ...place, number: i + 1 }] : [];
+    return place
+      ? [
+          {
+            ...place,
+            title: /[가-힣]/.test(a.placeName || "")
+              ? a.placeName!
+              : /[가-힣]/.test(a.title)
+                ? a.title
+                : place.title,
+            number: i + 1,
+          },
+        ]
+      : [];
   });
 }
 export function directionsLinks(trip: Trip, index: number, lodging = true) {

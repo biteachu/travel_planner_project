@@ -13,12 +13,13 @@ import {
 import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { formatMoneyText } from "../lib/number-format";
 import { compactText, activityPhoto } from "../lib/guide-visuals";
+import { readerText, dayHeading } from "../lib/reader-text";
 import { DayRoute } from "./DayRoute";
 import { GuidePhoto } from "./GuidePhoto";
 
 function formatAmounts(node: ReactNode): ReactNode {
   return Children.map(node, (child) => {
-    if (typeof child === "string") return formatMoneyText(child);
+    if (typeof child === "string") return formatMoneyText(readerText(child));
     if (typeof child === "number") return child.toLocaleString("ko-KR");
     if (
       isValidElement<{ children?: ReactNode }>(child) &&
@@ -39,7 +40,7 @@ export function Guidebook({
 }: {
   trip: Trip;
   options?: ExportOptions;
-  renderMap?: (index: number) => ReactNode;
+  renderMap?: (index: number, initiallyOpen?: boolean) => ReactNode;
   imageData?: Record<string, string>;
   offline?: boolean;
   section?: "all" | "itinerary" | "places" | "dining" | "practical";
@@ -314,7 +315,7 @@ export function Guidebook({
               <small>
                 {day.date} / {day.city}
               </small>
-              <strong>{day.title}</strong>
+              <strong>{dayHeading(day.title)}</strong>
             </span>
             <span className="details-mark" aria-hidden>
               <svg
@@ -330,6 +331,12 @@ export function Guidebook({
             </span>
           </summary>
           <div className="day-body">
+            {dayHeading(day.title) !== day.title && (
+              <details className="reading-details">
+                <summary>하루 일정 요약 전체</summary>
+                <p>{day.title}</p>
+              </details>
+            )}
             <DayRoute
               trip={trip}
               index={i}
@@ -366,16 +373,17 @@ export function Guidebook({
                         <p className="activity-summary">
                           {compactText(a.description)}
                         </p>
-                        {a.transport && (
-                          <p className="transport">
-                            이동 · {compactText(a.transport, 85)}
-                          </p>
-                        )}
                         <details className="reading-details">
-                          <summary>장소 이야기·추천 이유·이동 자세히</summary>
+                          <summary>상세 안내·이동·참고 자료</summary>
                           <p>{a.description}</p>
                           <p className="reason">{a.reason}</p>
                           {a.transport && <p>이동 · {a.transport}</p>}
+                          {a.alternative && <p>다른 선택 · {a.alternative}</p>}
+                          {!!a.sourceIds.length && (
+                            <div className="sources-inline">
+                              {sources(a.sourceIds)}
+                            </div>
+                          )}
                         </details>
                       </>
                     )}
@@ -397,14 +405,6 @@ export function Guidebook({
                       </span>
                     )}
                   </div>
-                  {!!a.sourceIds.length && (
-                    <details className="source-drawer">
-                      <summary>참고 자료 {a.sourceIds.length}개</summary>
-                      <div className="sources-inline">
-                        {sources(a.sourceIds)}
-                      </div>
-                    </details>
-                  )}
                   {options.budget && a.conversion && (
                     <p className="fine-print">
                       환산:{" "}
@@ -417,14 +417,6 @@ export function Guidebook({
                       입력)
                     </p>
                   )}
-                  {options.details &&
-                    (options.lodging || a.kind !== "숙박") &&
-                    a.alternative && (
-                      <details className="alternative">
-                        <summary>다른 선택이 필요할 때</summary>
-                        <p>{a.alternative}</p>
-                      </details>
-                    )}
                 </div>
               </div>
             ))}

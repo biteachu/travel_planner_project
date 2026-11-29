@@ -1,6 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { examples } from "../src/lib/examples";
 import fs from "node:fs/promises";
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/agent", (route) => route.abort());
+  await page.route("**/api/place-media", (route) =>
+    route.fulfill({ json: { candidates: [] } }),
+  );
+});
 test("shared expenses exclude nonparticipants, edit, undo and persist", async ({
   page,
 }, info) => {
@@ -74,7 +81,7 @@ test("shared expenses exclude nonparticipants, edit, undo and persist", async ({
   await page.getByRole("button", { name: "가이드북", exact: true }).click();
   await page.getByRole("tab", { name: "지도·동선", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "지도에서 동선 보기", exact: true }),
+    page.locator(".journey-map-canvas, .journey-map-empty"),
   ).toHaveCount(1);
 });
 test("solo records reject empty participants and retain decimal currency", async ({

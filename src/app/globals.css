@@ -2657,3 +2657,20 @@ textarea {
     flex-wrap: wrap;
   }
 }
+
+.field-error {
+  color: #b42318;
+  display: block;
+  font-size: 14px;
+  line-height: 1.6;
+}
+[aria-invalid="true"] {
+  border-color: #b42318;
+}
+.travel-extra-notes {
+  padding: 14px 0;
+}
+.travel-extra-notes > summary {
+  cursor: pointer;
+  font-weight: 600;
+}

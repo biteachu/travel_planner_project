@@ -92,7 +92,7 @@ export function TravelLedger({
             : `${ledger.members.length}명의 공동 경비`}
         </span>
       </header>
-      <details className="ledger-members" open={!trip.ledger}>
+      <details className="ledger-members">
         <summary>
           동행인 관리 · {ledger.members.map((m) => m.name).join(", ")}
         </summary>
