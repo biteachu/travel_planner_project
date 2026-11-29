@@ -23,19 +23,33 @@ export function routeTargets(trip: Trip, index: number) {
       ].filter((match) => !["지역", "구역", "권역"].includes(match[1]));
       const transferStop =
         activity.kind === "이동" ? stations.at(-1)?.[1] : undefined;
+      const query = (
+        canonical ||
+        transferStop ||
+        routeSearchTerm(activity.title)
+      ).slice(0, 250);
+      // Older books sometimes only retain the local name in prose, e.g.
+      // 후나오카 온천(船岡温泉). Reuse that explicit name, never translate it.
+      const localName = trip.days
+        .flatMap((d) => d.activities)
+        .flatMap((a) => {
+          const nameAt = a.description.indexOf(query);
+          if (nameAt < 0) return [];
+          const name = a.description
+            .slice(nameAt + query.length)
+            .match(/^\s*\(([一-龯ぁ-ゖァ-ヺー\s]{2,80})\)/)?.[1];
+          return name ? [name] : [];
+        })[0];
       return {
         activity,
-        query: (
-          canonical ||
-          transferStop ||
-          routeSearchTerm(activity.title)
-        ).slice(0, 250),
+        query,
         reference: !canonical,
         city: activity.placeCity || guide?.placeCity || day.city,
         aliases: [
           ...new Set([
             ...(activity.searchNames || []),
             ...(guide?.searchNames || []),
+            ...(localName ? [localName] : []),
             ...(!canonical && stations.length ? [stations.at(-1)![1]] : []),
           ]),
         ].slice(0, 3),

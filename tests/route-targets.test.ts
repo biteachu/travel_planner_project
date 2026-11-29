@@ -1,6 +1,26 @@
 import { expect, it } from "vitest";
 import { examples } from "../src/lib/examples";
 import { routeTargets } from "../src/lib/route-targets";
+it("reuses an explicitly written local venue name from another activity without translating prose", () => {
+  const trip = structuredClone(examples[0]);
+  const base = trip.days[0].activities[0];
+  trip.days[0].activities = [
+    {
+      ...base,
+      id: "walk",
+      title: "후나오카 온천 주변 골목",
+      description: "골목을 걷습니다.",
+    },
+    {
+      ...base,
+      id: "bath",
+      title: "후나오카 온천에서 겨울 목욕",
+      description: "후나오카 온천(船岡温泉)은 목욕탕입니다.",
+    },
+  ];
+  trip.visuals = { photos: [], places: [] };
+  expect(routeTargets(trip, 0)[0].aliases).toContain("船岡温泉");
+});
 
 it("repairs missing stops even when a day already has a pin, including transfers and rest", () => {
   const trip = structuredClone(examples[0]);
