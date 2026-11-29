@@ -35,6 +35,37 @@ export function DayRoute({
         ))}
       </ol>
       {interactive ?? (points.length > 1 && <RouteSketch points={points} />)}
+      {points.some((p) => p.candidate) && (
+        <p className="route-note">
+          추천 후보가 포함된 동선입니다. 숙소·식당 예약은 확정되지 않았으며,
+          선택한 장소가 달라지면 동선도 변경됩니다.
+        </p>
+      )}
+      {points.some((p) => p.locationNote) && (
+        <ul className="route-note">
+          {points
+            .filter((p) => p.locationNote)
+            .map((p) => (
+              <li key={p.activityId}>
+                {p.number}번 · {p.title}: {p.locationNote}
+              </li>
+            ))}
+        </ul>
+      )}
+      {points.some(
+        (p) => new URL(p.sourceUrl).hostname === "www.openstreetmap.org",
+      ) && (
+        <p className="route-note">
+          장소 좌표: ©{" "}
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+          >
+            OpenStreetMap contributors · ODbL
+          </a>
+        </p>
+      )}
       {points.some((p) => p.reference) && (
         <p className="route-note">
           주변 탐색 기준점이 포함되어 있습니다. 연결된 역 등의 위치이며

@@ -45,13 +45,24 @@ export const photoSchema = z.object({
 });
 export const placeSchema = z.object({
   reference: z.boolean().optional(),
+  candidate: z.boolean().optional(),
+  locationNote: z.string().max(300).optional(),
   activityId: z.string().max(100),
   activityTitle: z.string().max(300),
   city: z.string().max(200),
   title: z.string().max(300),
   lat: z.number().min(-85).max(85),
   lon: z.number().min(-180).max(180),
-  sourceUrl: wikiUrl,
+  // Coordinates can also be checked against an official venue page or OSM.
+  // This is a citation link, never a server-side fetch or an embedded image.
+  sourceUrl: z
+    .string()
+    .url()
+    .max(2000)
+    .refine((value) => {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    }),
 });
 export const visualsSchema = z.object({
   photos: z.array(photoSchema).max(120),
@@ -96,6 +107,7 @@ export function dayPlaces(trip: Trip, index: number, lodging = true) {
 export function directionsLinks(trip: Trip, index: number, lodging = true) {
   const day = trip.days[index];
   const stops = day.activities
+    .map((activity, index) => ({ ...activity, number: index + 1 }))
     .filter(
       (a) =>
         (lodging || a.kind !== "숙박") && !["휴식", "이동"].includes(a.kind),
@@ -107,9 +119,13 @@ export function directionsLinks(trip: Trip, index: number, lodging = true) {
           p.activityTitle === a.title &&
           p.city === day.city,
       );
-      return point
-        ? `${point.lat},${point.lon}`
-        : `${trip.brief.country} ${day.city} ${a.title}`;
+      return {
+        number: a.number,
+        query:
+          point && !point.reference
+            ? `${point.lat},${point.lon}`
+            : `${trip.brief.country} ${a.placeCity || day.city} ${a.placeName || a.title}`,
+      };
     });
   const links: { url: string; label: string }[] = [];
   // Mobile Maps URLs support at most three intermediate waypoints. Segments
@@ -122,10 +138,15 @@ export function directionsLinks(trip: Trip, index: number, lodging = true) {
       url.search = new URLSearchParams({
         api: "1",
         hl: "ko",
-        origin: stops[start],
-        destination: stops[end],
+        origin: stops[start].query,
+        destination: stops[end].query,
         ...(end > start + 1
-          ? { waypoints: stops.slice(start + 1, end).join("|") }
+          ? {
+              waypoints: stops
+                .slice(start + 1, end)
+                .map((stop) => stop.query)
+                .join("|"),
+            }
           : {}),
       }).toString();
       if (url.href.length <= 2048 || end === start + 1) break;
@@ -134,7 +155,7 @@ export function directionsLinks(trip: Trip, index: number, lodging = true) {
     if (url.href.length <= 2048)
       links.push({
         url: url.href,
-        label: `Google Maps 길찾기 · ${start + 1}–${end + 1}번`,
+        label: `Google Maps 길찾기 · ${stops[start].number}–${stops[end].number}번`,
       });
     start = end;
   }

@@ -211,7 +211,7 @@ export function LiveDayMap({
                         <strong>{a.title}</strong>
                         <small>
                           {point
-                            ? `${point.title}${point.reference ? " — 주변 탐색 기준점" : ""}`
+                            ? `${point.title}${point.candidate ? " · 추천 후보" : ""}${point.locationNote ? ` — ${point.locationNote}` : point.reference ? " — 주변 탐색 기준점" : ""}`
                             : "위치 미정"}
                         </small>
                       </span>

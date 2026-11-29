@@ -5,10 +5,54 @@ import {
   dayPlaces,
   directionsLinks,
   photoSchema,
+  placeSchema,
 } from "../src/lib/guide-visuals";
 import { createGuidebookExport } from "../src/lib/export";
 import { defaultExportOptions } from "../src/lib/export-options";
 describe("guidebook visuals", () => {
+  it("preserves verified candidate locations from official pages and open maps", () => {
+    const place = {
+      activityId: "dinner",
+      activityTitle: "식사",
+      city: "도시",
+      title: "식당 후보",
+      lat: 35,
+      lon: 135,
+      candidate: true,
+      locationNote: "건물 2층",
+      sourceUrl: "https://www.openstreetmap.org/node/123",
+    };
+    expect(placeSchema.parse(place)).toEqual(place);
+    expect(
+      placeSchema.safeParse({
+        ...place,
+        sourceUrl: "https://venue.example/access/",
+      }).success,
+    ).toBe(true);
+    for (const sourceUrl of [
+      "javascript:alert(1)",
+      "http://venue.example",
+      "https://user:pass@venue.example/",
+    ]) {
+      expect(placeSchema.safeParse({ ...place, sourceUrl }).success).toBe(
+        false,
+      );
+    }
+  });
+  it("keeps itinerary numbers in directions after excluding a transfer", () => {
+    const trip = structuredClone(examples[0]);
+    trip.days[0].activities = ["이동", "식사", "휴식", "관광"].map(
+      (kind, i) => ({
+        ...trip.days[0].activities[0],
+        id: `stop${i}`,
+        title: `장소${i}`,
+        kind: kind as "이동" | "식사" | "휴식" | "관광",
+      }),
+    );
+    expect(directionsLinks(trip, 0)[0].label).toBe(
+      "Google Maps 길찾기 · 2–4번",
+    );
+  });
   it("keeps full warnings inside closed disclosure and adds top navigation", () => {
     const trip = structuredClone(examples[0]);
     trip.warnings = ["길어서 접어둘 확인 사항".repeat(30)];
