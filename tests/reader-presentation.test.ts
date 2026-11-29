@@ -8,6 +8,23 @@ import { Guidebook } from "../src/components/Guidebook";
 import rawExample from "../src/lib/tokyo-example.json";
 import { directionsLinks } from "../src/lib/guide-visuals";
 
+it("공개 예시의 표지·활동·장소 사진 설명과 대체 텍스트는 한국어이며 출처는 보존한다", () => {
+  const html = renderToStaticMarkup(createElement(Guidebook, { trip: tokyoExample }));
+  const captions = [...html.matchAll(/<figcaption>([\s\S]*?)<\/figcaption>/g)].map((m) => m[1]);
+  expect(captions.length).toBeGreaterThan(3);
+  expect(captions.join(" ")).not.toMatch(/Shinobazu Pond|Kaminarimon|Tokyo National Museum/);
+  for (const title of ["시노바즈 연못", "가미나리몬", "도쿄국립박물관"]) {
+    expect(captions.join(" ")).toContain(title);
+    expect(html).toContain(`alt="${title}"`);
+  }
+  for (const photo of rawExample.visuals.photos) {
+    expect(photo.title).toMatch(/[가-힣]/);
+    expect(html).toContain(photo.sourceUrl);
+    expect(html).toContain(photo.credit);
+    expect(html).toContain(photo.licenseUrl);
+  }
+});
+
 it("상세 안내는 본문을 중복하지 않고 공개 장소 해설은 완성된 내용만 표시한다", () => {
   const html = renderToStaticMarkup(
     createElement(Guidebook, { trip: tokyoExample }),
