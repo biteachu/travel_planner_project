@@ -8,7 +8,7 @@ export function createClaudeSession(key: string, signal: AbortSignal) {
   const client = new Anthropic({
     apiKey: key,
     baseURL: "https://api.anthropic.com",
-    timeout: 90000,
+    timeout: 180000,
     maxRetries: 0,
   });
   const model = process.env.ANTHROPIC_MODEL || defaultClaudeModel;
@@ -34,7 +34,10 @@ export function createClaudeSession(key: string, signal: AbortSignal) {
           max_tokens: 16384,
           system,
           messages: [{ role: "user", content: JSON.stringify(data) }],
-          output_config: { format: zodOutputFormat(schema) },
+          output_config: {
+            format: zodOutputFormat(schema),
+            ...(model === defaultClaudeModel ? { effort: "medium" as const } : {}),
+          },
         },
         { signal },
       );

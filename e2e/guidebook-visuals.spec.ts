@@ -240,5 +240,5 @@ test("문장형 일정에서 기준 장소와 미정 장소를 구분한다", as
     "후쿠시마역 (한신 전기철도) — 주변 탐색 기준점",
   );
   await expect(page.getByText(/위치 미정: 동네 가게에서/)).toBeVisible();
-  await expect(page.getByText(/2개 일정의 기준 장소/)).toBeVisible();
+  await expect(page.getByText(/2개 일정의 장소를 연결/)).toBeVisible();
 });

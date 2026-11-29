@@ -20,12 +20,20 @@ const input = z.object({
 const headers = { "Cache-Control": "no-store" };
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin)
+  // Next's local dev server canonicalizes nextUrl to localhost although the
+  // installed PC app uses the fixed loopback origin. Keep this exception local.
+  const localOrigin =
+    process.env.TRAVEL_LOCAL_CHATGPT === "1" &&
+    !process.env.VERCEL &&
+    request.headers.get("host") === "127.0.0.1:3417" &&
+    origin === "http://127.0.0.1:3417";
+  if (origin && origin !== request.nextUrl.origin && !localOrigin)
     return NextResponse.json(
       { error: "허용되지 않은 요청 출처입니다." },
       { status: 403, headers },
     );
   let release: (() => Promise<void>) | null = null;
+  const deadline = AbortSignal.timeout(210000);
   try {
     const body = await readLimitedBody(request);
     const parsed = input.parse(JSON.parse(body));
@@ -43,10 +51,18 @@ export async function POST(request: NextRequest) {
       parsed.key,
       parsed.stage,
       parsed.payload,
-      request.signal,
+      AbortSignal.any([request.signal, deadline]),
     );
     return NextResponse.json(result, { headers });
   } catch (e) {
+    if (deadline.aborted)
+      return NextResponse.json(
+        {
+          error:
+            "응답 대기 시간이 초과되었습니다. 완료한 단계는 유지됩니다. 잠시 후 이어서 만들기를 눌러 주세요.",
+        },
+        { status: 504, headers },
+      );
     if (e instanceof BookingPrivacyError)
       return NextResponse.json({ error: e.message }, { status: 400, headers });
     if (e instanceof LimiterUnavailable)

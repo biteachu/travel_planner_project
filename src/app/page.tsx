@@ -33,6 +33,7 @@ import { LiveDayMap } from "../components/LiveDayMap";
 import { TravelLedger } from "../components/TravelLedger";
 import { AmountInput } from "../components/AmountInput";
 import { examples } from "../lib/examples";
+import { tokyoExample } from "../lib/public-example";
 import {
   briefSchema,
   tripSchema,
@@ -996,7 +997,9 @@ export default function Home() {
                   <KeyRound size={14} />
                   {chatGPT.connected
                     ? "ChatGPT 구독 사용 중 · 사용량은 ChatGPT 설정에서 관리해요."
-                    : "개인 API 키 또는 PC의 ChatGPT 구독으로. 예시는 키 없이 열 수 있어요."}
+                    : chatGPT.available
+                      ? "개인 API 키 또는 이 PC의 ChatGPT 구독으로. 예시는 키 없이 열 수 있어요."
+                      : "나의 Claude API 키로 여행을 만들어요. 예시는 키 없이 열 수 있어요."}
                 </p>
               </div>
               <div className="world-visual">
@@ -1116,46 +1119,76 @@ export default function Home() {
                 <div>
                   <h2>완성된 여행책은 어떤 모습일까요?</h2>
                   <p className="example-scope">
-                    아래 두 여행책은 기능을 둘러보는 체험용 예시입니다.
+                    실제 AI 생성 결과를 공개용으로 다듬은 여행책입니다.
                     <br />새 여행은 원하는 나라와 도시로 직접 만들 수 있어요.
                   </p>
                 </div>
                 <span>키 없이 열어보는 예시</span>
               </div>
-              <div className="example-grid">
-                {examples.map((e, i) => (
-                  <button
-                    className={"example-card example-" + i}
-                    key={e.id}
-                    onClick={() => openExample(i)}
-                  >
-                    <div className="example-illustration">
-                      <span className="example-label">
-                        {i === 0
-                          ? "한 도시에서, 조금 더 깊이"
-                          : "여러 도시를, 하나의 여정으로"}
-                      </span>
-                      <span className="example-name">
-                        {i === 0 ? "Hiroshima" : "Türkiye"}
-                      </span>
-                      <span className="example-days">
-                        {e.days.length}일의 기록
-                      </span>
-                    </div>
-                    <div className="example-caption">
-                      <div>
-                        <h3>{e.title}</h3>
-                        <p>
+              <button
+                className="featured-example"
+                onClick={() => {
+                  setTrip(structuredClone(tokyoExample));
+                  setDay(0);
+                  setTab("guide");
+                  navigate("work");
+                }}
+              >
+                <img
+                  src="/travel-photos/tokyo.webp"
+                  alt="도쿄의 거리와 도쿄 타워"
+                  width={1000}
+                  height={1500}
+                />
+                <span className="featured-example-copy">
+                  <small>AI 실제 생성 예시 · 공개용 편집본</small>
+                  <strong>도쿄 동쪽을 걷는 3일</strong>
+                  <span>우에노 · 아사쿠사 · 야나카</span>
+                  <span>번호 핀 22개 · 장소 사진 · 식당과 숙소 후보</span>
+                  <b>키 없이 여행책 펼치기 ↗</b>
+                </span>
+              </button>
+              <details className="legacy-examples">
+                <summary>다른 구성 예시</summary>
+                <p>
+                  초기 화면 구성 체험용입니다. 실제 장소 조사와 사진·번호 핀은
+                  위 도쿄 여행책에서 확인하세요.
+                </p>
+                <div className="example-grid">
+                  {examples.map((e, i) => (
+                    <button
+                      className={"example-card example-" + i}
+                      key={e.id}
+                      onClick={() => openExample(i)}
+                    >
+                      <div className="example-illustration">
+                        <span className="example-label">
                           {i === 0
-                            ? "히로시마 · 미야지마 · 오노미치"
-                            : "이스탄불 · 카파도키아 · 안탈리아"}
-                        </p>
+                            ? "한 도시에서, 조금 더 깊이"
+                            : "여러 도시를, 하나의 여정으로"}
+                        </span>
+                        <span className="example-name">
+                          {i === 0 ? "Hiroshima" : "Türkiye"}
+                        </span>
+                        <span className="example-days">
+                          {e.days.length}일의 기록
+                        </span>
                       </div>
-                      <ArrowUpRight size={23} />
-                    </div>
-                  </button>
-                ))}
-              </div>
+                      <div className="example-caption">
+                        <div>
+                          <h3>{e.title}</h3>
+                          <p>
+                            {i === 0
+                              ? "히로시마 · 미야지마 · 오노미치"
+                              : "이스탄불 · 카파도키아 · 안탈리아"}
+                          </p>
+                        </div>
+                        <ArrowUpRight size={23} />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </details>
               <p className="quiet-note">
                 예시 여행은 기능 체험용이며, 최신 영업시간·교통·가격이 검증된
                 일정이 아닙니다.
@@ -1402,57 +1435,60 @@ export default function Home() {
                 <ArrowLeft size={17} />
                 처음으로
               </button>
-              <div className="toolbar-actions">
-                <div
-                  className="toolbar-action-group"
-                  role="group"
-                  aria-label="여행책 저장"
-                >
-                  <button onClick={() => save()}>
-                    <Save size={16} />이 브라우저에 보관
-                  </button>
-                  <button
-                    disabled={accountBusy}
-                    onClick={() => account("save")}
+              <details className="book-actions">
+                <summary>보관·다운로드</summary>
+                <div className="toolbar-actions">
+                  <div
+                    className="toolbar-action-group"
+                    role="group"
+                    aria-label="여행책 저장"
                   >
-                    계정에 저장
-                  </button>
-                  <p>
-                    현재 브라우저에 보관하거나, 로그인 후 다른 기기에서도
-                    이어보세요.
-                  </p>
+                    <button onClick={() => save()}>
+                      <Save size={16} />이 브라우저에 보관
+                    </button>
+                    <button
+                      disabled={accountBusy}
+                      onClick={() => account("save")}
+                    >
+                      계정에 저장
+                    </button>
+                    <p>
+                      현재 브라우저에 보관하거나, 로그인 후 다른 기기에서도
+                      이어보세요.
+                    </p>
+                  </div>
+                  <div
+                    className="toolbar-action-group"
+                    role="group"
+                    aria-label="여행책 다운로드"
+                  >
+                    <button
+                      onClick={() =>
+                        downloadFile(
+                          JSON.stringify(trip, null, 2),
+                          "travel-backup.json",
+                          "application/json",
+                        )
+                      }
+                    >
+                      수정용 백업
+                    </button>
+                    <button
+                      className="primary small"
+                      onClick={() => {
+                        setExportOpen(true);
+                      }}
+                    >
+                      <Download size={16} />
+                      가이드북 내려받기
+                    </button>
+                    <p>
+                      백업은 다시 수정할 때, 가이드북은 여행 중 읽을 때
+                      사용하세요.
+                    </p>
+                  </div>
                 </div>
-                <div
-                  className="toolbar-action-group"
-                  role="group"
-                  aria-label="여행책 다운로드"
-                >
-                  <button
-                    onClick={() =>
-                      downloadFile(
-                        JSON.stringify(trip, null, 2),
-                        "travel-backup.json",
-                        "application/json",
-                      )
-                    }
-                  >
-                    수정용 백업
-                  </button>
-                  <button
-                    className="primary small"
-                    onClick={() => {
-                      setExportOpen(true);
-                    }}
-                  >
-                    <Download size={16} />
-                    가이드북 내려받기
-                  </button>
-                  <p>
-                    백업은 다시 수정할 때, 가이드북은 여행 중 읽을 때
-                    사용하세요.
-                  </p>
-                </div>
-              </div>
+              </details>
             </div>
             <div className="work-tabs">
               <button
@@ -1477,6 +1513,56 @@ export default function Home() {
               </button>
               <span>{trip.isExample ? "키 없는 예시 체험" : trip.status}</span>
             </div>
+            <div hidden={tab !== "edit"} className="book-edit-tools">
+              <div className="guide-enrich-banner">
+                <div>
+                  <strong>동선에서, 한 권의 가이드북으로</strong>
+                  <p>
+                    일정은 그대로 두고 장소 해설·맛집·술집을 보강합니다. 연결한
+                    AI를 사용하며 API 이용 시 비용이 발생할 수 있습니다.
+                  </p>
+                </div>
+                <button
+                  className="primary"
+                  disabled={!!busy}
+                  onClick={enrichBook}
+                >
+                  가이드북 내용 보강
+                </button>
+              </div>
+              <PlacePhotoEnrichment
+                key={`photos-${trip.id}`}
+                trip={trip}
+                onComplete={() => {
+                  const current = tripRef.current;
+                  return current?.id === trip.id ? save(current) : false;
+                }}
+                onChange={(update) => {
+                  const current = tripRef.current;
+                  if (!current || current.id !== trip.id) return;
+                  setTrip({
+                    ...current,
+                    visuals: update(
+                      current.visuals ?? { photos: [], places: [] },
+                    ),
+                  });
+                }}
+              />
+              <GuideVisualEditor
+                key={trip.id}
+                trip={trip}
+                onChange={(update) => {
+                  const current = tripRef.current;
+                  if (!current || current.id !== trip.id) return;
+                  setTrip({
+                    ...current,
+                    visuals: update(
+                      current.visuals ?? { photos: [], places: [] },
+                    ),
+                  });
+                }}
+              />
+            </div>
             {tab === "ledger" ? (
               <TravelLedger
                 key={trip.id}
@@ -1497,55 +1583,6 @@ export default function Home() {
               />
             ) : tab === "guide" ? (
               <>
-                <div className="guide-enrich-banner">
-                  <div>
-                    <strong>동선에서, 한 권의 가이드북으로</strong>
-                    <p>
-                      일정은 그대로 두고 장소 해설·맛집·술집을 보강합니다.
-                      연결한 AI를 사용하며 API 이용 시 비용이 발생할 수
-                      있습니다.
-                    </p>
-                  </div>
-                  <button
-                    className="primary"
-                    disabled={!!busy}
-                    onClick={enrichBook}
-                  >
-                    가이드북 내용 보강
-                  </button>
-                </div>
-                <PlacePhotoEnrichment
-                  key={`photos-${trip.id}`}
-                  trip={trip}
-                  onComplete={() => {
-                    const current = tripRef.current;
-                    return current?.id === trip.id ? save(current) : false;
-                  }}
-                  onChange={(update) => {
-                    const current = tripRef.current;
-                    if (!current || current.id !== trip.id) return;
-                    setTrip({
-                      ...current,
-                      visuals: update(
-                        current.visuals ?? { photos: [], places: [] },
-                      ),
-                    });
-                  }}
-                />
-                <GuideVisualEditor
-                  key={trip.id}
-                  trip={trip}
-                  onChange={(update) => {
-                    const current = tripRef.current;
-                    if (!current || current.id !== trip.id) return;
-                    setTrip({
-                      ...current,
-                      visuals: update(
-                        current.visuals ?? { photos: [], places: [] },
-                      ),
-                    });
-                  }}
-                />
                 <GuidebookView
                   key={`reader-${trip.id}`}
                   trip={trip}
@@ -2052,8 +2089,9 @@ export default function Home() {
           <Dialog.Content className="modal">
             <Dialog.Title>AI 연결 설정</Dialog.Title>
             <Dialog.Description>
-              여행 계획에 사용할 AI를 연결해 주세요. PC 로컬 실행에서는 ChatGPT
-              구독을, 공개 사이트에서는 개인 Claude API 키를 사용할 수 있습니다.
+              {chatGPT.available
+                ? "여행 계획에 사용할 AI를 연결해 주세요. 이 PC에서는 ChatGPT 구독 또는 개인 Claude API 키를 사용할 수 있습니다."
+                : "여행 계획에 사용할 개인 Claude API 키를 연결해 주세요. 예시 여행책은 키 없이 열 수 있습니다."}
             </Dialog.Description>
             <ChatGPTConnection
               status={chatGPT}

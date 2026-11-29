@@ -44,6 +44,7 @@ it("사용자 키·고정 제공사 주소·취소 신호를 사용하고 자동
       apiKey: "test-only-user-key",
       baseURL: "https://api.anthropic.com",
       maxRetries: 0,
+      timeout: 180000,
     }),
   );
   expect(mocks.create).toHaveBeenCalledWith(
@@ -51,6 +52,7 @@ it("사용자 키·고정 제공사 주소·취소 신호를 사용하고 자동
       model: defaultClaudeModel,
       system: "role",
       output_config: {
+        effort: "medium",
         format: expect.objectContaining({ type: "json_schema" }),
       },
     }),
@@ -166,6 +168,10 @@ it("31일 여행의 하루 수정도 하루만 생성하고 다른 날짜·본�
   const schema = mocks.create.mock.calls[0][0].output_config.format.schema;
   expect(schema.properties).toHaveProperty("activities");
   expect(schema.properties).not.toHaveProperty("days");
+  const context = JSON.parse(mocks.create.mock.calls[0][0].messages[0].content);
+  expect(context.day.date).toBe(replacement.date);
+  expect(context).not.toHaveProperty("trip");
+  expect(context).not.toHaveProperty("stories");
 });
 
 it("하루 수정 응답의 날짜가 다르면 적용하지 않는다", async () => {

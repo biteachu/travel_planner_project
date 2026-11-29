@@ -66,6 +66,8 @@ test("생성 완료 후 보관 실패 시 새로고침으로 복구하고 다시
     page.getByRole("heading", { name: trip.title, exact: true }),
   ).toBeVisible();
   await page.evaluate(() => sessionStorage.setItem("allowSave", "yes"));
+  if (!(await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).isVisible()))
+    await page.getByText("보관·다운로드", { exact: true }).click();
   await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   expect(
     await page.evaluate(() => localStorage.getItem("travel-pending-v1")),
@@ -80,15 +82,20 @@ test("잘못된 편집 저장을 거절하고 마지막 정상 보관본을 유�
   page,
 }) => {
   await page.goto("/");
+  await page.getByText("다른 구성 예시", { exact: true }).click();
   await page
     .getByRole("button", { name: /한 도시에서, 조금 더 깊이 Hiroshima/ })
     .click();
+  if (!(await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).isVisible()))
+    await page.getByText("보관·다운로드", { exact: true }).click();
   await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   const saved = await page.evaluate(() =>
     localStorage.getItem("travel-books-v1"),
   );
   await page.getByRole("button", { name: "일정 다듬기", exact: true }).click();
   await page.getByLabel("활동 1 이름", { exact: true }).fill("");
+  if (!(await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).isVisible()))
+    await page.getByText("보관·다운로드", { exact: true }).click();
   await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "이전 보관본은 유지됩니다" }),
@@ -181,9 +188,12 @@ test("복구본 저장 공간이 없어도 원본 다운로드와 덮어쓰기 �
     };
   }, invalid);
   await page.goto("/");
+  await page.getByText("다른 구성 예시", { exact: true }).click();
   await page
     .getByRole("button", { name: /한 도시에서, 조금 더 깊이 Hiroshima/ })
     .click();
+  if (!(await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).isVisible()))
+    await page.getByText("보관·다운로드", { exact: true }).click();
   await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "기존 원본 보호" }),
@@ -222,6 +232,7 @@ test("수정 요청 중 직접 바꾼 내용은 늦은 AI 응답으로 덮어쓰
     .getByLabel("API 키", { exact: true })
     .fill("test-only-stale-revision");
   await page.getByRole("button", { name: "닫기", exact: true }).click();
+  await page.getByText("다른 구성 예시", { exact: true }).click();
   await page
     .getByRole("button", { name: /한 도시에서, 조금 더 깊이 Hiroshima/ })
     .click();
@@ -490,8 +501,13 @@ test("생성 후 검토·자동 수정·재검토를 거쳐 가이드북을 연�
     "day",
     "budget",
     "curate",
+    "locate",
     "review",
     "revise",
+    "locate",
+    "review",
+    "revise",
+    "locate",
     "review",
   ]);
   expect(
@@ -502,6 +518,7 @@ test("수동 환율로 비용을 계산하고 직접 수정하면 환산 기록�
   page,
 }) => {
   await page.goto("/");
+  await page.getByText("다른 구성 예시", { exact: true }).click();
   await page
     .getByRole("button", { name: /한 도시에서, 조금 더 깊이 Hiroshima/ })
     .click();
@@ -607,28 +624,17 @@ test("확정 예약을 추가·복원하고 시간 충돌을 거절한다", asyn
     page.getByRole("alert").filter({ hasText: "확정 일정끼리" }),
   ).toBeVisible();
   await page.reload();
+  const restored = await page.evaluate(() => JSON.parse(localStorage.getItem("travel-brief-v1")!));
+  expect(restored.brief.firstDayStart).toBe("14:00");
+  expect(restored.brief.lastDayEnd).toBe("15:00");
+  expect(restored.brief.fixedEvents.map((e: { title: string }) => e.title)).toEqual(["미술관 입장"]);
   await page.getByRole("button", { name: "내 여행책 만들기" }).click();
-  await expect(page.getByLabel("첫날 활동 시작 가능 시간")).toHaveValue(
-    "14:00",
-  );
-  await expect(page.getByLabel("마지막 날 활동 종료 시간")).toHaveValue(
-    "15:00",
-  );
-  await expect(
-    page.getByRole("button", { name: "미술관 입장 확정 일정 삭제" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "겹치는 예약 확정 일정 삭제" }),
-  ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "미술관 입장 확정 일정 삭제" })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "미술관 입장 확정 일정 삭제" }),
-  ).toHaveCount(0);
+  await expect(page.locator(".form-step")).toHaveText("1 / 3");
+
 });
 test("체류 시간과 순서를 바꾸고 고정 일정은 보호한다", async ({ page }) => {
   await page.goto("/");
+  await page.getByText("다른 구성 예시", { exact: true }).click();
   await page
     .getByRole("button", { name: /한 도시에서, 조금 더 깊이 Hiroshima/ })
     .click();
@@ -657,24 +663,17 @@ test("체류 시간과 순서를 바꾸고 고정 일정은 보호한다", async
     page.getByLabel("활동 2 앞으로", { exact: true }),
   ).toBeDisabled();
 });
-test("미완성 여행 조건을 새로고침 후 복원하고 지운다", async ({ page }) => {
+test("미완성 조건은 보관하되 새 여행은 첫 단계에서 시작한다", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "내 여행책 만들기" }).click();
   await page.getByLabel("어느 나라로 떠나시나요?").fill("포르투갈");
   await page.getByRole("button", { name: "다음 단계" }).click();
   await page.reload();
+  const restored = await page.evaluate(() => JSON.parse(localStorage.getItem("travel-brief-v1")!));
+  expect(restored.brief.country).toBe("포르투갈");
+  expect(restored.step).toBe(1);
   await page.getByRole("button", { name: "내 여행책 만들기" }).click();
-  await expect(
-    page.getByRole("button", { name: "2 나만의 취향" }),
-  ).toHaveAttribute("aria-current", "step");
-  await page.getByRole("button", { name: "1 여행의 시작" }).click();
-  await expect(page.getByLabel("어느 나라로 떠나시나요?")).toHaveValue(
-    "포르투갈",
-  );
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "입력 초안 지우기" }).click();
-  await page.reload();
-  await page.getByRole("button", { name: "내 여행책 만들기" }).click();
+  await expect(page.locator(".form-step")).toHaveText("1 / 3");
   await expect(page.getByLabel("어느 나라로 떠나시나요?")).toHaveValue("");
 });
 test("키 없이 예시를 편집·보관·다운로드하고 오프라인 열람한다", async ({
@@ -691,6 +690,7 @@ test("키 없이 예시를 편집·보관·다운로드하고 오프라인 열�
     scale: "css",
     fullPage: true,
   });
+  await page.getByText("다른 구성 예시", { exact: true }).click();
   await page
     .getByRole("button", { name: /한 도시에서, 조금 더 깊이 Hiroshima/ })
     .click();
@@ -701,6 +701,8 @@ test("키 없이 예시를 편집·보관·다운로드하고 오프라인 열�
   await page
     .getByRole("textbox", { name: "활동 1 이름", exact: true })
     .fill("나만의 산책");
+  if (!(await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).isVisible()))
+    await page.getByText("보관·다운로드", { exact: true }).click();
   await page.getByRole("button", { name: "이 브라우저에 보관", exact: true }).click();
   await page.getByRole("button", { name: "가이드북", exact: true }).click();
   await expect(

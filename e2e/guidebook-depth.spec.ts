@@ -37,6 +37,7 @@ test("canonical multilingual photos are collected without place guides and persi
   }
   await page.goto("/");
   await open();
+  await page.getByRole("button", { name: "일정 다듬기", exact: true }).click();
   await expect(
     page.getByText(/사진까지 브라우저에 자동 보관했습니다/),
   ).toBeVisible();

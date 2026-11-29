@@ -12,6 +12,9 @@ export function GuidebookView(props: ComponentProps<typeof Guidebook>) {
   const [selected, setSelected] = useState(0);
   return (
     <div className="guide-reader">
+      <p className="reader-scroll-hint">
+        목차를 옆으로 넘겨 지도·맛집·준비물을 확인하세요 →
+      </p>
       <div
         className="guide-reader-tabs"
         role="tablist"

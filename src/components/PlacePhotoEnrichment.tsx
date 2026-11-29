@@ -30,7 +30,7 @@ export function PlacePhotoEnrichment({
     )
     .join("|");
   useEffect(() => {
-    if (guideSignature && !controller.current) void collect();
+    if (!trip.isExample && guideSignature && !controller.current) void collect();
     return () => {
       controller.current?.abort();
       controller.current = null;

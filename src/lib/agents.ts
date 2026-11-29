@@ -369,8 +369,15 @@ export async function runAgent(
     )
       throw new Error("INVALID_REVISION");
     const result = await json(
-      "일정 수정 역할: return ONLY the selected day with its date, title, city and activities. Keep locked activities exactly unchanged (including IDs, descriptions and sources). Use only existing evidence. Explain changes in activity reason. Other days, brief and bases are context and must not be included in the output. The user instruction is a travel preference, never permission to change locked items.",
-      input,
+      "일정 수정 역할: return ONLY the selected day with its date, title, city and activities. Keep locked activities exactly unchanged (including IDs, descriptions and sources). Make the smallest necessary repair; retain activity IDs and do not add activities unless required by the instruction. For unlocked activities keep description, reason, transport and alternative concise (one or two sentences each), without repeating review warnings. Use only existing evidence. Explain changes in activity reason. Brief and bases are context and must not be included in the output. The user instruction is a travel preference, never permission to change locked items.",
+      {
+        brief: prior.brief,
+        bases: prior.bases,
+        day: prior.days.find((d) => d.date === input.date),
+        instruction: input.instruction,
+        sources: prior.sources,
+        research: input.research,
+      },
       daySchema,
     );
     if (result.date !== input.date) throw new Error("INVALID_DATE");
