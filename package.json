@@ -12,8 +12,10 @@
     "test:e2e": "playwright test",
     "video:typecheck": "tsc --project video/tsconfig.json --noEmit",
     "video:studio": "remotion studio video/index.tsx --public-dir=video/public",
-    "video:trailer": "remotion render video/index.tsx TrailerDraft video/out/trailer-draft.mp4 --public-dir=video/public --concurrency=2",
-    "video:process:preview": "remotion render video/index.tsx ProcessDraft video/out/process-draft.mp4 --public-dir=video/public --concurrency=2",
+    "video:trailer": "remotion render video/index.tsx TrailerDraft video/out/이전버전/trailer-draft.mp4 --public-dir=video/public --concurrency=2",
+    "video:process:preview": "remotion render video/index.tsx ProcessDraft video/out/이전버전/process-draft.mp4 --public-dir=video/public --concurrency=2",
+    "video:process:final": "remotion render video/process-narrated.tsx TravelProcessNarrated video/out/제출본/travel-process-narrated.mp4 --public-dir=video/public --concurrency=2 --codec=h264 --crf=18 --disallow-parallel-encoding",
+    "video:process:check": "node video/validate-process.mjs",
     "video:check-evidence": "node video/validate-evidence.mjs"
   },
   "dependencies": {

@@ -7,7 +7,11 @@ coverage/
 test-results/
 playwright-report/
 *.tsbuildinfo
-video/out/
+video/out/*
+!video/out/제출본/
+video/out/제출본/*
+!video/out/제출본/travel-trailer-narrated-55s.mp4
+!video/out/제출본/travel-process-narrated.mp4
 .impeccable/review/
 .local-chatgpt/
 public/vendor/maplibre/

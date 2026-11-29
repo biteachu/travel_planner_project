@@ -1,0 +1,42 @@
+[
+  {
+    "source": "screenshots/original-initial/home-desktop.png",
+    "local": "process/color-before.png",
+    "sha256": "c5015c38f9e1cd538c70684a0440e8dfd0761d81920ee2e8602eb3395ab32296"
+  },
+  {
+    "source": "screenshots/35-879e294/home-desktop.png",
+    "local": "process/color-after.png",
+    "sha256": "b200d0987413b0a3c9221da73c24d7b14077521e8a4e2a5fd8bfefee2f037f6b"
+  },
+  {
+    "source": "docs/process/before/guidebook-desktop.png",
+    "local": "process/font-before.png",
+    "sha256": "996ab2b3a62946a397ea0d578d38cd40a13f16d7ffc69f179db517b14d554e47"
+  },
+  {
+    "source": "docs/process/after/guidebook-desktop.png",
+    "local": "process/font-after.png",
+    "sha256": "2de497d1bb6395502446d07cb578e6682a44d8a8468c5ea7f528255dc711c01d"
+  },
+  {
+    "source": "docs/process/world-home/before-1440.png",
+    "local": "process/world-before.png",
+    "sha256": "c067abb64344f33bb15dbb694dbeea7993f0c1b3bcfe0d61c1dc16a08654c890"
+  },
+  {
+    "source": "docs/process/world-home/after-1440.png",
+    "local": "process/world-after.png",
+    "sha256": "caf77b0b664b8fa0d5c6a68225b51d251c931280b6e86a10fbc035908a0e6082"
+  },
+  {
+    "source": "screenshots/2026-11-29-reader/before-mobile.png",
+    "local": "process/mobile-before.png",
+    "sha256": "12d94e0de23544f7b47c9aa4098e1bb76c58aaa418d609ccedb112c21f79be8d"
+  },
+  {
+    "source": "screenshots/2026-11-29-reader/after-mobile.png",
+    "local": "process/mobile-after.png",
+    "sha256": "38790145d0563b75330e14ea38f6b674b1901e63d94459d93ebf5edd0751f9d1"
+  }
+]

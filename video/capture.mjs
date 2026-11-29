@@ -10,6 +10,13 @@ try {
   });
   await mkdir(new URL("./public/", import.meta.url), { recursive: true });
   await page.goto(process.env.CAPTURE_URL || "http://localhost:3000");
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator(".world-photo img").evaluateAll((images) =>
+    Promise.all(images.map((image) => image.decode())),
+  );
+  await page.screenshot({
+    path: fileURLToPath(new URL("./public/home-desktop.png", import.meta.url)),
+  });
   await page.getByRole("button", { name: "내 여행책 만들기" }).click();
   await page.getByLabel("어느 나라로 떠나시나요?").fill("일본");
   await page.getByLabel("여행 시작일").fill("2027-01-10");

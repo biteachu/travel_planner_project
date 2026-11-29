@@ -201,14 +201,14 @@ export function Trailer() {
           kicker="자유여행을 좋아하는 당신에게"
           title={
             <>
-              많이 찾는 여행보다,
+              세계 어디로든,
               <br />
-              나에게 맞는 여행.
+              나의 방식으로.
             </>
           }
-          body="취향을 담아 만드는 한 권의 여행 가이드북."
+          body="가고 싶은 나라와 도시를 정하고, 취향을 담은 여행 가이드북을 만드세요."
         >
-          <Book />
+          <Screen src="home-desktop.png" />
         </Split>
       </Sequence>
       <Sequence from={180} durationInFrames={240}>
