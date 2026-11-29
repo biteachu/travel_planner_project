@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Trip } from "../lib/trip";
-import { activityPhoto, photoSchema, type Visuals } from "../lib/guide-visuals";
+import {
+  activityPhoto,
+  photoSchema,
+  visualsSchema,
+  type Visuals,
+} from "../lib/guide-visuals";
 
 export function PlacePhotoEnrichment({
   trip,
@@ -39,6 +44,53 @@ export function PlacePhotoEnrichment({
     // A completed/newly enriched book gets matching place photos without another AI call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.id, guideSignature]);
+  async function reconnect() {
+    const ctrl = new AbortController();
+    controller.current = ctrl;
+    setBusy(true);
+    let visuals = trip.visuals || { photos: [], places: [] };
+    try {
+      for (const [index, day] of trip.days.entries()) {
+        setMessage(
+          `사진·지도 다시 연결 중 · ${index + 1}/${trip.days.length}일`,
+        );
+        const response = await fetch("/api/place-media", {
+          method: "POST",
+          signal: ctrl.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mediaDay: day,
+            visuals,
+            placeGuides: trip.placeGuides,
+          }),
+        });
+        if (!response.ok) throw new Error("MEDIA_FAILED");
+        visuals = visualsSchema.parse((await response.json()).visuals);
+        const resolved = visuals;
+        onChange(() => resolved);
+      }
+      const activities = trip.days.flatMap((d) => d.activities);
+      const ids = new Set(activities.map((a) => a.id));
+      const photos = visuals.photos.filter(
+        (p) => p.activityId && ids.has(p.activityId),
+      );
+      const pins = visuals.places.filter((p) => ids.has(p.activityId));
+      onComplete?.();
+      setMessage(
+        `일정 ${activities.length}개 · 지도 ${pins.length}개 · 장소 사진 ${photos.filter((p) => !p.contextual).length}개 · 주변 참고 사진 ${photos.filter((p) => p.contextual).length}개. 미확보 항목은 사진·지도 보완에서 확인해 주세요.`,
+      );
+    } catch {
+      if (controller.current === ctrl)
+        setMessage(
+          "사진·지도 연결을 마치지 못했습니다. 이미 연결한 자료는 유지되며 다시 시도할 수 있습니다.",
+        );
+    } finally {
+      if (controller.current === ctrl) {
+        setBusy(false);
+        controller.current = null;
+      }
+    }
+  }
   async function collect() {
     const ctrl = new AbortController();
     controller.current = ctrl;
@@ -148,6 +200,9 @@ export function PlacePhotoEnrichment({
       </div>
       <button className="secondary" disabled={busy} onClick={collect}>
         장소별 사진 채우기
+      </button>
+      <button className="secondary" disabled={busy} onClick={reconnect}>
+        사진·지도 다시 연결
       </button>
       {busy && (
         <button

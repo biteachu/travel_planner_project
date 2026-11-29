@@ -381,7 +381,6 @@ export default function Home() {
             useChatGPT
               ? { stage, payload }
               : { key: key.trim(), stage, payload },
-            (name, value) => (name === "visuals" ? undefined : value),
           ),
           signal: ctrl.signal,
         },
@@ -1405,9 +1404,9 @@ export default function Home() {
               총 {generationWorkload(brief, outline).calls}회의 단계 요청을
               진행합니다. 실패 후 재시도와 도구 내부 검색은 추가 사용량이 발생할
               수 있습니다. 날짜별 생성·수정 응답이 활동 검사를 통과하지 못하면
-              한 차례 보완 요청을 합니다. 검토 후 자동 수정과 재검토가 최대 두 차례씩
-              추가됩니다. 실제 비용은 사용 모델·입출력 길이·검색 사용량에 따라
-              달라집니다.
+              한 차례 보완 요청을 합니다. 검토 후 자동 수정과 재검토가 최대 두
+              차례씩 추가됩니다. 실제 비용은 사용 모델·입출력 길이·검색 사용량에
+              따라 달라집니다.
             </p>
             <button
               className="primary"

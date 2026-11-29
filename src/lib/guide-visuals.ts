@@ -82,7 +82,7 @@ export type PlaceCandidate = {
   photo?: GuidePhoto;
 };
 export function activityPhoto(
-  trip: Trip,
+  trip: Pick<Trip, "visuals">,
   activityId: string,
   title: string,
   city: string,
@@ -94,7 +94,11 @@ export function activityPhoto(
       p.city === city,
   );
 }
-export function dayPlaces(trip: Trip, index: number, lodging = true) {
+export function dayPlaces(
+  trip: Pick<Trip, "days" | "visuals">,
+  index: number,
+  lodging = true,
+) {
   const day = trip.days[index];
   return day.activities.flatMap((a, i) => {
     if (!lodging && a.kind === "숙박") return [];

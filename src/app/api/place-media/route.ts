@@ -7,6 +7,9 @@ import {
 } from "../../../lib/place-media";
 import { readLimitedBody } from "../../../lib/request-body";
 import { assertNoBookingReferences } from "../../../lib/booking-privacy";
+import { daySchema, tripSchema } from "../../../lib/trip";
+import { visualsSchema } from "../../../lib/guide-visuals";
+import { resolveRoutePlaces } from "../../../lib/resolve-route-places";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 export async function POST(request: NextRequest) {
@@ -27,6 +30,30 @@ export async function POST(request: NextRequest) {
       { status: 403 },
     );
   try {
+    const raw = JSON.parse(await readLimitedBody(request, 750000));
+    if (raw && typeof raw === "object" && "mediaDay" in raw) {
+      const data = z
+        .object({
+          mediaDay: daySchema,
+          visuals: visualsSchema.optional(),
+          placeGuides: tripSchema.shape.placeGuides,
+        })
+        .parse(raw);
+      assertNoBookingReferences(data);
+      const result = await resolveRoutePlaces(
+        {
+          days: [data.mediaDay],
+          visuals: data.visuals,
+          placeGuides: data.placeGuides,
+        },
+        data.mediaDay.date,
+        request.signal,
+      );
+      return NextResponse.json(
+        { visuals: result.visuals },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     const input = z
       .object({
         query: z.string().trim().min(1).max(250),
@@ -36,7 +63,7 @@ export async function POST(request: NextRequest) {
         aliases: z.array(z.string().trim().min(1).max(200)).max(3).optional(),
         file: z.string().max(500).optional(),
       })
-      .parse(JSON.parse(await readLimitedBody(request, 5000)));
+      .parse(raw);
     assertNoBookingReferences(input);
     if (input.route && !input.file)
       return NextResponse.json({

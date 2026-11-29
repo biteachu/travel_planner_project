@@ -253,7 +253,10 @@ export async function advancePipeline(
       })
       .parse(response);
     const next = bindResearchedPlaces(
-      parsed.result,
+      {
+        ...parsed.result,
+        visuals: state.trip?.visuals ?? parsed.result.visuals,
+      },
       parsed.research || state.research,
     );
     const effectiveResearch =

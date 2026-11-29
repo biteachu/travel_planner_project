@@ -57,8 +57,11 @@ export async function runAgent(
     schema: z.ZodType<T>,
   ): Promise<T> {
     if (data && typeof data === "object" && "trip" in data) {
-      const { ledger: _ledger, ...planningTrip } = (data as { trip: Trip })
-        .trip;
+      const {
+        ledger: _ledger,
+        visuals: _visuals,
+        ...planningTrip
+      } = (data as { trip: Trip }).trip;
       data = { ...data, trip: planningTrip };
     }
     return ai.generate(

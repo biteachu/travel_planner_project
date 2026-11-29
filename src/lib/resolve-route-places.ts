@@ -5,11 +5,9 @@ import { routeTargets } from "./route-targets";
 import { activityPhoto, photoSchema, placeSchema } from "./guide-visuals";
 
 /** One bounded day at a time, shared by both AI providers and existing books. */
-export async function resolveRoutePlaces(
-  trip: Trip,
-  date: string,
-  signal?: AbortSignal,
-): Promise<Trip> {
+export async function resolveRoutePlaces<
+  T extends Pick<Trip, "days" | "visuals" | "placeGuides">,
+>(trip: T, date: string, signal?: AbortSignal): Promise<T> {
   const index = trip.days.findIndex((d) => d.date === date);
   if (index < 0) throw new Error("INVALID_ROUTE_DATE");
   const day = trip.days[index];
