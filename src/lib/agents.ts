@@ -60,6 +60,7 @@ export async function runAgent(
       const {
         ledger: _ledger,
         visuals: _visuals,
+        accountSync: _accountSync,
         ...planningTrip
       } = (data as { trip: Trip }).trip;
       data = { ...data, trip: planningTrip };

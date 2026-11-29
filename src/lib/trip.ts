@@ -293,6 +293,13 @@ export const placeGuideSchema = z.object({
   sourceIds: z.array(z.string().max(200)).min(1).max(10),
 });
 export const tripSchema = z.object({
+  // Browser-only provenance. Never sent to AI or stored inside account data.
+  accountSync: z
+    .object({
+      ownerId: z.string().max(200),
+      fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .optional(),
   ledger: ledgerSchema.optional(),
   placeGuides: z.array(placeGuideSchema).max(90).optional(),
   visuals: visualsSchema.optional(),

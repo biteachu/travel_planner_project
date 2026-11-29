@@ -35,6 +35,11 @@ import { AmountInput } from "../components/AmountInput";
 import { examples } from "../lib/examples";
 import { tokyoExample } from "../lib/public-example";
 import {
+  AccountConflict,
+  saveAccountTrip,
+  mergeAccountTrips,
+} from "../lib/account-sync";
+import {
   briefSchema,
   tripSchema,
   outlineSchema,
@@ -112,6 +117,9 @@ export default function Home() {
   const libraryRef = useRef<Trip[]>([]);
   const accountPending = useRef(false);
   const [accountBusy, setAccountBusy] = useState(false);
+  const [accountConflictId, setAccountConflictId] = useState<string | null>(
+    null,
+  );
   const [recoveryBackup, setRecoveryBackup] = useState<string | null>(null);
   const recoveryBlocked = useRef(false);
   const [step, setStep] = useState(0);
@@ -340,6 +348,10 @@ export default function Home() {
     setCandidate(null);
     setTrip({
       ...next,
+      accountSync:
+        tripRef.current?.id === next.id
+          ? tripRef.current.accountSync
+          : undefined,
       version: next.version + 1,
       updatedAt: new Date().toISOString(),
       status: "확인 필요",
@@ -355,7 +367,11 @@ export default function Home() {
     if (payload && typeof payload === "object" && "trip" in payload) {
       const supplied = (payload as { trip?: Trip }).trip;
       if (supplied) {
-        const { ledger: _ledger, ...planningTrip } = supplied;
+        const {
+          ledger: _ledger,
+          accountSync: _accountSync,
+          ...planningTrip
+        } = supplied;
         payload = { ...payload, trip: planningTrip };
       }
     }
@@ -553,7 +569,7 @@ export default function Home() {
     }
   }
   async function account(
-    action: "login" | "save" | "load" | "logout" | "delete",
+    action: "login" | "save" | "saveCopy" | "load" | "logout" | "delete",
     target?: Trip,
   ) {
     if (accountPending.current) return;
@@ -563,6 +579,7 @@ export default function Home() {
     const initialTrip = tripRef.current;
     const initialContext = revisionContext.current;
     try {
+      const initialStoredBooks = localStorage.getItem("travel-books-v1");
       if (recoveryBlocked.current && (action === "load" || action === "delete"))
         throw new Error(
           "원본 보호를 위해 보관 목록 변경을 중단했습니다. 복구용 JSON을 내려받고 저장 공간을 확보해 주세요.",
@@ -595,22 +612,42 @@ export default function Home() {
           data: { user },
         } = await client.auth.getUser();
         if (!user) throw new Error("이메일 링크로 먼저 로그인해 주세요.");
-        if (action === "save" && initialTrip) {
-          const validated = tripSchema.parse(initialTrip);
-          const { error } = await client.from("trips").upsert(
-            {
-              id: validated.id,
-              owner_id: user.id,
-              title: validated.title,
-              data: validated,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "owner_id,id" },
+        if ((action === "save" || action === "saveCopy") && initialTrip) {
+          const validated = tripSchema.parse(
+            action === "saveCopy"
+              ? {
+                  ...initialTrip,
+                  id: crypto.randomUUID(),
+                  accountSync: undefined,
+                  title: `${initialTrip.title.slice(0, 285)} (사본)`,
+                }
+              : initialTrip,
           );
-          if (error) throw error;
+          const fingerprint = await saveAccountTrip(client, user.id, validated);
+          const synced = {
+            ...validated,
+            accountSync: { ownerId: user.id, fingerprint },
+          };
+          setAccountConflictId(null);
+          setError("");
+          const unchanged = tripRef.current === initialTrip;
+          const stored =
+            libraryRef.current === initialLibrary &&
+            localStorage.getItem("travel-books-v1") === initialStoredBooks &&
+            !recoveryBlocked.current &&
+            save(synced);
+          if (unchanged) setTrip(synced);
+          if (action === "saveCopy") {
+            setNotice(
+              stored
+                ? "기존 여행을 유지하고 현재 수정본을 별도 사본으로 계정과 브라우저에 저장했습니다."
+                : "사본을 계정에 저장했습니다. 현재 화면과 브라우저 수정본은 유지했습니다. 내 여행책에서 계정 여행을 불러올 수 있습니다.",
+            );
+            return;
+          }
           setNotice(
-            tripRef.current === initialTrip
-              ? "계정에 여행을 저장했습니다. 변경된 저장본은 버전 기록으로 보존됩니다."
+            unchanged
+              ? `계정에 여행을 저장했습니다. 변경된 저장본은 버전 기록으로 보존됩니다.${stored ? "" : " 브라우저 보관본은 변경하지 못했습니다. 현재 화면에서 보관하거나 백업을 내려받아 주세요."}`
               : "저장을 요청한 시점의 여행을 계정에 저장했습니다. 그 뒤의 편집 내용은 다시 저장해 주세요.",
           );
         }
@@ -657,22 +694,34 @@ export default function Home() {
             .order("updated_at", { ascending: false });
           if (error) throw error;
           const loaded = (data || []).map((r) => tripSchema.parse(r.data));
-          if (recoveryBlocked.current || libraryRef.current !== initialLibrary)
+          const merged = await mergeAccountTrips(
+            initialLibrary,
+            loaded,
+            user.id,
+            initialTrip,
+          );
+          if (
+            recoveryBlocked.current ||
+            libraryRef.current !== initialLibrary ||
+            tripRef.current !== initialTrip ||
+            localStorage.getItem("travel-books-v1") !== initialStoredBooks
+          )
             throw new Error(
               "불러오는 동안 브라우저 보관 목록이 변경되어 현재 내용을 유지했습니다. 계정 여행 불러오기를 다시 눌러 주세요.",
             );
-          const next = [
-            ...loaded,
-            ...libraryRef.current.filter(
-              (t) => !loaded.some((x) => x.id === t.id),
-            ),
-          ];
+          const next = merged.books;
           localStorage.setItem("travel-books-v1", JSON.stringify(next));
           setLibrary(next);
-          setNotice("계정에서 여행을 불러왔습니다.");
+          setNotice(
+            merged.conflicts
+              ? `다른 내용의 여행 ${merged.conflicts}개는 로컬 수정본을 유지하고 계정본을 ‘계정 사본’으로 보관했습니다.`
+              : "계정에서 여행을 불러왔습니다.",
+          );
         }
       }
     } catch (e) {
+      if (e instanceof AccountConflict && initialTrip)
+        setAccountConflictId(initialTrip.id);
       setError(e instanceof Error ? e.message : "계정 요청 실패");
     } finally {
       accountPending.current = false;
@@ -1452,6 +1501,14 @@ export default function Home() {
                     >
                       계정에 저장
                     </button>
+                    {accountConflictId === trip.id && (
+                      <button
+                        disabled={accountBusy}
+                        onClick={() => account("saveCopy")}
+                      >
+                        현재 수정본을 사본으로 계정에 저장
+                      </button>
+                    )}
                     <p>
                       현재 브라우저에 보관하거나, 로그인 후 다른 기기에서도
                       이어보세요.
@@ -2000,6 +2057,7 @@ export default function Home() {
                         save({
                           ...structuredClone(t),
                           id: crypto.randomUUID(),
+                          accountSync: undefined,
                           title: t.title + " (사본)",
                           version: 1,
                           updatedAt: new Date().toISOString(),

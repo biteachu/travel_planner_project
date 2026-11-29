@@ -13,7 +13,7 @@ type Row = {
   data: Json;
   updated_at: string;
 };
-type Database = {
+export type Database = {
   public: {
     Tables: {
       trips: { Row: Row; Insert: Row; Update: Partial<Row>; Relationships: [] };

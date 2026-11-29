@@ -40,6 +40,43 @@ async function seedOwners() {
   }
 }
 
+it("같은 시각의 동시 수정도 계정 토큰 조건으로 오래된 쓰기를 차단한다", async () => {
+  await asUser(ownerA);
+  await db.query(
+    "insert into public.trips(id, owner_id, title, data) values ('race', $1, 'trip', '{}')",
+    [ownerA],
+  );
+  const first = await db.query(
+    'update public.trips set data = \'{"_accountRevision":"first","summary":"first edit"}\' where id = \'race\' and data->>\'_accountRevision\' is null returning id',
+  );
+  expect(first.rows).toHaveLength(1);
+  const staleLegacy = await db.query(
+    "update public.trips set data = '{}' where id = 'race' and data->>'_accountRevision' is null returning id",
+  );
+  expect(staleLegacy.rows).toHaveLength(0);
+  await db.query(
+    "update public.trips set data = '{\"_accountRevision\":\"second\",\"summary\":\"second edit\"}' where id = 'race' and data->>'_accountRevision' = 'first'",
+  );
+  const stale = await db.query(
+    "update public.trips set data = '{}' where id = 'race' and data->>'_accountRevision' = 'first' returning id",
+  );
+  expect(stale.rows).toHaveLength(0);
+  expect(
+    (
+      await db.query<{ data: { summary: string } }>(
+        "select data from public.trips where id = 'race'",
+      )
+    ).rows[0].data.summary,
+  ).toBe("second edit");
+  expect(
+    (
+      await db.query(
+        "select * from public.trip_revisions where trip_id = 'race'",
+      )
+    ).rows,
+  ).toHaveLength(3);
+});
+
 it("변경 저장만 버전을 남기고 두 사용자의 동일 여행 ID를 분리한다", async () => {
   await asUser(ownerA);
   await db.query(
