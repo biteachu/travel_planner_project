@@ -10,3 +10,4 @@ playwright-report/
 video/out/
 .impeccable/review/
 .local-chatgpt/
+public/vendor/maplibre/

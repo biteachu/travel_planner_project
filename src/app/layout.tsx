@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { InstallApp } from "../components/InstallApp";
+import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 export const metadata: Metadata = {
   title: "여행의 결 | 나만의 여행 가이드북",

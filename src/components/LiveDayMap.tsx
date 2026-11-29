@@ -12,6 +12,10 @@ const RouteMap = dynamic(() => import("./RouteMap"), {
   ssr: false,
   loading: () => <p>지도를 불러오는 중입니다…</p>,
 });
+const ItineraryMap = dynamic(() => import("./ItineraryMap"), {
+  ssr: false,
+  loading: () => <p>동선 지도를 불러오는 중입니다…</p>,
+});
 export function LiveDayMap({
   trip,
   index,
@@ -24,21 +28,27 @@ export function LiveDayMap({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const points = useMemo(() => dayPlaces(trip, index), [trip, index]);
-  const unresolved = trip.days[index].activities.filter(
+  const [activeDay, setActiveDay] = useState(index);
+  const [provider, setProvider] = useState("route");
+  const [selected, setSelected] = useState("");
+  const points = useMemo(() => dayPlaces(trip, activeDay), [trip, activeDay]);
+  const unresolved = trip.days[activeDay].activities.filter(
     (a) =>
       !["휴식", "이동"].includes(a.kind) &&
       !points.some((p) => p.activityId === a.id),
   );
-  async function showMap() {
-    if (open) {
+  async function showMap(dayIndex = activeDay, changingDay = false) {
+    if (open && !changingDay) {
       setOpen(false);
       return;
     }
     setOpen(true);
-    if (points.length) return;
+    setActiveDay(dayIndex);
+    setSelected("");
+    setMessage("");
+    if (dayPlaces(trip, dayIndex).length) return;
     setBusy(true);
-    const day = trip.days[index];
+    const day = trip.days[dayIndex];
     const found: GuidePlace[] = [];
     let failed = false;
     try {
@@ -92,7 +102,7 @@ export function LiveDayMap({
       <button
         className="secondary"
         disabled={busy}
-        onClick={showMap}
+        onClick={() => showMap()}
         aria-expanded={open}
       >
         {busy
@@ -102,19 +112,98 @@ export function LiveDayMap({
             : "지도에서 동선 보기"}
       </button>
       {open && (
-        <>
+        <section className="journey-route" aria-label="날짜별 여행 동선">
+          <header className="journey-route-header">
+            <div>
+              <span className="journey-eyebrow">MY TRAVEL ROUTE</span>
+              <h3>{trip.days[activeDay].city}의 하루</h3>
+              <p>
+                {trip.days[activeDay].date} · 위치가 연결된 {points.length}곳
+              </p>
+            </div>
+            <strong>DAY {String(activeDay + 1).padStart(2, "0")}</strong>
+          </header>
+          <div className="journey-days" aria-label="지도 날짜 선택">
+            {trip.days.map((day, i) => (
+              <button
+                key={day.date}
+                disabled={busy}
+                aria-pressed={activeDay === i}
+                onClick={() => showMap(i, true)}
+              >
+                <b>{i + 1}일차</b>
+                <span>{day.city}</span>
+              </button>
+            ))}
+          </div>
+          <div className="journey-providers" aria-label="지도 종류">
+            <button
+              aria-pressed={provider === "route"}
+              onClick={() => setProvider("route")}
+            >
+              번호 동선 지도
+            </button>
+            <button
+              aria-pressed={provider === "google"}
+              onClick={() => setProvider("google")}
+            >
+              한국어 Google 지도
+            </button>
+          </div>
           {message && <p role="status">{message}</p>}
-          {points.length > 0 && <RouteMap points={points} />}
-          {points.length > 0 && (
-            <ul className="route-note">
-              {points.map((p) => (
-                <li key={p.activityId}>
-                  {p.number}번 · {p.title}
-                  {p.reference ? " — 주변 탐색 기준점" : ""}
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="journey-route-body">
+            <div className="journey-map-column">
+              {points.length > 0 ? (
+                provider === "route" ? (
+                  <ItineraryMap
+                    points={points}
+                    selected={selected}
+                    onSelect={setSelected}
+                  />
+                ) : (
+                  <RouteMap points={points} />
+                )
+              ) : (
+                <div className="journey-map-empty">
+                  {busy
+                    ? "방문 장소의 위치를 찾고 있습니다…"
+                    : "연결된 장소가 없습니다. 사진·지도 보완에서 장소를 연결해 주세요."}
+                </div>
+              )}
+              {selected && points.find((p) => p.activityId === selected) && (
+                <p className="journey-selected">
+                  {points.find((p) => p.activityId === selected)?.number}번 ·{" "}
+                  {points.find((p) => p.activityId === selected)?.title}
+                </p>
+              )}
+            </div>
+            <ol className="journey-stop-list">
+              {trip.days[activeDay].activities.map((a, i) => {
+                const point = points.find((p) => p.activityId === a.id);
+                return (
+                  <li key={a.id}>
+                    <button
+                      onClick={() => setSelected(a.id)}
+                      aria-pressed={selected === a.id}
+                    >
+                      <span className="journey-stop-number">{i + 1}</span>
+                      <span>
+                        <small>
+                          {a.time} · {a.kind}
+                        </small>
+                        <strong>{a.title}</strong>
+                        <small>
+                          {point
+                            ? `${point.title}${point.reference ? " — 주변 탐색 기준점" : ""}`
+                            : "위치 미정"}
+                        </small>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
           {!busy && points.length > 0 && unresolved.length > 0 && (
             <p className="route-note">
               위치 미정: {unresolved.map((a) => a.title).join(" / ")}. 구체적인
@@ -122,10 +211,15 @@ export function LiveDayMap({
             </p>
           )}
           <p className="route-note">
-            아래 번호는 시간표 순서입니다. 위치가 연결된 장소만 지도에 포함하며,
-            미정 장소를 제외한 경로는 하루 전체 동선과 다를 수 있습니다.
+            번호는 시간표 순서이며 점선은 방문 순서입니다. 실제 도로·소요시간이
+            아닙니다. 위치가 연결된 장소만 지도에 포함하며, 미정 장소를 제외한
+            경로는 하루 전체 동선과 다를 수 있습니다.
           </p>
-        </>
+          <p className="route-note">
+            지도 지명은 한국어, 영어 순으로 표시하며 번역이 없는 지명은 현지어로
+            표시됩니다. 한국어 Google 지도로도 전환할 수 있습니다.
+          </p>
+        </section>
       )}
     </div>
   );

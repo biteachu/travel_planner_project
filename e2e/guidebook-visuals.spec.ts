@@ -3,6 +3,22 @@ import { examples } from "../src/lib/examples";
 import photos from "./fixtures/kansai-photos.json";
 import fs from "node:fs/promises";
 test.beforeEach(async ({ page }) => {
+  if (!process.env.CAPTURE_ROUTE_MAP)
+    await page.route("https://tiles.openfreemap.org/styles/liberty", (route) =>
+      route.fulfill({
+        json: {
+          version: 8,
+          sources: {},
+          layers: [
+            {
+              id: "background",
+              type: "background",
+              paint: { "background-color": "#e8eef2" },
+            },
+          ],
+        },
+      }),
+    );
   await page.route("**/api/maps-config", (route) =>
     route.fulfill({ json: { key: "test-embed-key" } }),
   );
@@ -16,6 +32,15 @@ test.beforeEach(async ({ page }) => {
 test("사진·접힌 확인 사항·날짜별 지도·맨 위로를 제공한다", async ({
   page,
 }, info) => {
+  if (process.env.CAPTURE_ROUTE_MAP) {
+    test.setTimeout(90000);
+    page.on("console", (message) => {
+      if (message.type() === "error") console.log(message.text());
+    });
+    page.on("requestfailed", (request) =>
+      console.log(request.url(), request.failure()?.errorText),
+    );
+  }
   const trip = structuredClone(examples[0]);
   trip.title = "오사카의 활기, 교토의 느린 풍경";
   trip.brief.startDate = "2027-04-01";
@@ -82,6 +107,29 @@ test("사진·접힌 확인 사항·날짜별 지도·맨 위로를 제공한다
   await page
     .getByRole("button", { name: "지도에서 동선 보기" })
     .first()
+    .click();
+  await expect(page.locator(".journey-pin")).toHaveCount(2, { timeout: 45000 });
+  await page.locator(".journey-stop-list button").nth(1).click();
+  await expect(page.locator(".journey-pin[aria-pressed=true]")).toHaveText("2");
+  await expect(page.locator(".journey-selected")).toContainText("도톤보리");
+  await page.getByRole("button", { name: "전체 동선 맞춤" }).click();
+  await page.locator(".journey-pin").first().click();
+  await expect(
+    page.locator(".journey-stop-list button").first(),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "전체 동선 맞춤" }).click();
+  if (process.env.CAPTURE_ROUTE_MAP) {
+    await page.waitForTimeout(3000);
+    await fs.mkdir("screenshots/2026-11-29-route-map", { recursive: true });
+    await page.locator(".journey-route").screenshot({
+      path: `screenshots/2026-11-29-route-map/${info.project.name}.png`,
+    });
+  }
+  await page.locator(".journey-days button").nth(1).click();
+  await expect(page.locator(".journey-route-header")).toContainText("DAY 02");
+  await expect(page.locator(".journey-pin")).toHaveCount(2);
+  await page
+    .getByRole("button", { name: "한국어 Google 지도", exact: true })
     .click();
   await expect(page.locator("iframe.route-map")).toBeVisible();
   await expect(page.locator("iframe.route-map")).toHaveAttribute(
@@ -179,14 +227,18 @@ test("문장형 일정에서 기준 장소와 미정 장소를 구분한다", as
     .getByRole("button", { name: "지도에서 동선 보기" })
     .first()
     .click();
+  await expect(page.locator(".journey-pin")).toHaveText("1·2");
+  await page
+    .getByRole("button", { name: "한국어 Google 지도", exact: true })
+    .click();
   await expect(page.locator("iframe.route-map")).toBeVisible();
   await expect(page.locator("iframe.route-map")).toHaveAttribute(
     "src",
     /embed\/v1\/view/,
   );
-  await expect(
-    page.getByText("1번 · 후쿠시마역 (한신 전기철도) — 주변 탐색 기준점"),
-  ).toBeVisible();
+  await expect(page.locator(".journey-stop-list button").first()).toContainText(
+    "후쿠시마역 (한신 전기철도) — 주변 탐색 기준점",
+  );
   await expect(page.getByText(/위치 미정: 동네 가게에서/)).toBeVisible();
   await expect(page.getByText(/2개 일정의 기준 장소/)).toBeVisible();
 });
